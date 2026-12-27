@@ -1,0 +1,7 @@
+.gitignore
+README.md
+wrangler.jsonc
+.assetsignore
+**/.git
+**/.DS_Store
+**/node_modules
