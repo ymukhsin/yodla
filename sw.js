@@ -3,7 +3,7 @@
  * Bump CACHE_VERSION whenever static assets change.
  */
 
-const CACHE_VERSION = 'yodla-v1.0.1';
+const CACHE_VERSION = 'yodla-v1.0.2';
 const APP_SHELL = [
   './',
   './index.html',
@@ -18,6 +18,7 @@ const APP_SHELL = [
   './js/storage.js',
   './js/srs.js',
   './js/grading.js',
+  './js/i18n.js',
   './js/importer.js',
   './js/tts.js',
   './js/study.js',

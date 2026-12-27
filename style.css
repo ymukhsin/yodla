@@ -787,6 +787,18 @@ html, body {
   overflow-x: auto;
 }
 
+.set-lang-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.7rem;
+}
+
+.set-lang-row .select {
+  width: auto;
+  min-width: 11rem;
+}
+
 .preview-table {
   width: 100%;
   border-collapse: collapse;

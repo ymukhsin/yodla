@@ -5,6 +5,7 @@
  */
 
 import { createDefaultSrs, normalizeSrs, getLocalDateString } from './srs.js';
+import { t } from './i18n.js';
 
 const STORAGE_KEY = 'yodla_data_v1';
 const SCHEMA_VERSION = 1;
@@ -31,6 +32,7 @@ export function getDefaultSettings() {
     smartGrading: true,
     autoPlayTTS: false,
     slowTTS: false,
+    language: 'auto', // 'auto' | 'en' | 'uz'
   };
 }
 
@@ -58,6 +60,8 @@ function buildStarterSet() {
     id: 'set_topik_starter',
     title: 'TOPIK Core Starter',
     description: "12 ta eng ko'p ishlatiladigan koreyscha-o'zbekcha so'z va iboralar",
+    langA: 'ko',
+    langB: 'uz',
     createdAt: now,
     updatedAt: now,
     cards: pairs.map(([ko, uz], idx) => ({
@@ -102,10 +106,15 @@ export function normalizeSet(raw) {
     ? raw.cards.map(normalizeCard).filter(Boolean)
     : [];
   const now = new Date().toISOString();
+  const LANGS = ['ko', 'uz', 'en'];
+  const langA = LANGS.includes(raw.langA) ? raw.langA : 'ko';
+  const langB = LANGS.includes(raw.langB) && raw.langB !== langA ? raw.langB : 'uz';
   return {
     id: typeof raw.id === 'string' && raw.id ? raw.id : generateId('set'),
     title,
     description,
+    langA,
+    langB: langB === langA ? (langA === 'uz' ? 'ko' : 'uz') : langB,
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : now,
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : now,
     cards,
@@ -126,6 +135,7 @@ export function validateStore(raw) {
     smartGrading: typeof rawSettings.smartGrading === 'boolean' ? rawSettings.smartGrading : defaults.smartGrading,
     autoPlayTTS: typeof rawSettings.autoPlayTTS === 'boolean' ? rawSettings.autoPlayTTS : defaults.autoPlayTTS,
     slowTTS: typeof rawSettings.slowTTS === 'boolean' ? rawSettings.slowTTS : defaults.slowTTS,
+    language: ['auto', 'en', 'uz'].includes(rawSettings.language) ? rawSettings.language : defaults.language,
   };
 
   const sets = Array.isArray(raw?.sets)
@@ -169,8 +179,8 @@ export function saveStore(data) {
       err?.code === 22 ||
       err?.code === 1014;
     const msg = isQuota
-      ? 'Storage is full! Please export a JSON backup and delete unused sets.'
-      : 'Could not save changes to browser storage.';
+      ? t('Storage is full! Please export a JSON backup and delete unused sets.')
+      : t('Could not save changes to browser storage.');
     lastQuotaWarning = msg;
     if (warningCallback) warningCallback(msg);
     console.error('[Yodla Storage]', err);
@@ -288,11 +298,11 @@ export function parseBackup(jsonText) {
   try {
     const parsed = JSON.parse(jsonText);
     if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.sets)) {
-      return { ok: false, error: 'Invalid backup file: missing "sets" array.' };
+      return { ok: false, error: t('Invalid backup file: missing "sets" array.') };
     }
     const store = validateStore(parsed);
     return { ok: true, store };
   } catch (err) {
-    return { ok: false, error: `Invalid JSON: ${err.message}` };
+    return { ok: false, error: t('Invalid JSON: {msg}', { msg: err.message }) };
   }
 }

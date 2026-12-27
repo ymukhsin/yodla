@@ -14,6 +14,8 @@
  *     * Hangul-only answers: ALWAYS strict (exact match) to avoid confusing 가다 vs 자다
  */
 
+import { t } from './i18n.js';
+
 const APOSTROPHE_REGEX = /[\u2018\u2019\u02BB\u02BC\u0060\u00B4\u2032\uFF07']/g;
 const STRIP_PUNCT_REGEX = /[.,!?;:()"“”«»[\]{}—–-]/g;
 const HANGUL_REGEX = /[\uAC00-\uD7A3\u3130-\u318F\u1100-\u11FF]/;
@@ -167,7 +169,7 @@ export function gradeAnswer(userInput, expected, options = {}) {
       status: 'wrong',
       distance: expected ? expected.length : 0,
       matchedCandidate: expected,
-      message: 'No answer entered.',
+      message: t('No answer entered.'),
     };
   }
 
@@ -178,7 +180,7 @@ export function gradeAnswer(userInput, expected, options = {}) {
       status: 'wrong',
       distance: 0,
       matchedCandidate: expected,
-      message: 'Expected answer is empty.',
+      message: t('Expected answer is empty.'),
     };
   }
 
@@ -190,7 +192,7 @@ export function gradeAnswer(userInput, expected, options = {}) {
         status: 'exact',
         distance: 0,
         matchedCandidate: candidate,
-        message: 'Correct!',
+        message: t('Correct!'),
       };
     }
   }
@@ -202,7 +204,7 @@ export function gradeAnswer(userInput, expected, options = {}) {
       status: 'wrong',
       distance: levenshtein(normInput, candidates[0]),
       matchedCandidate: expected,
-      message: `Incorrect (strict mode). Expected: ${expected}`,
+      message: t('Incorrect (strict mode). Expected: {e}', { e: expected }),
     };
   }
 
@@ -225,7 +227,7 @@ export function gradeAnswer(userInput, expected, options = {}) {
         status: 'almost',
         distance: dist,
         matchedCandidate: candidate,
-        message: `Almost right (typo accepted). Exact spelling: ${expected}`,
+        message: t('Almost right (typo accepted). Exact spelling: {e}', { e: expected }),
       };
     }
   }
@@ -236,7 +238,7 @@ export function gradeAnswer(userInput, expected, options = {}) {
     distance: bestDistance === Infinity ? 0 : bestDistance,
     matchedCandidate: bestCandidate,
     message: bestAllowed === 0 && isHangulOnly(expected)
-      ? `Incorrect (Hangul requires an exact match). Expected: ${expected}`
-      : `Incorrect. Expected: ${expected}`,
+      ? t('Incorrect (Hangul requires an exact match). Expected: {e}', { e: expected })
+      : t('Incorrect. Expected: {e}', { e: expected }),
   };
 }

@@ -1,12 +1,11 @@
 /**
  * Yodla — Text-to-Speech (Web Speech API) Module
- * Automatically discovers Korean (ko-KR) and Uzbek (uz / uz-UZ) voices.
- * Never silently reads Uzbek with a broken English voice — only exposes
- * Uzbek audio controls when an actual Uzbek voice is installed in the browser/OS.
+ * Discovers Korean (ko-KR), English (en-*) and Uzbek (uz / uz-UZ) voices.
+ * Never silently reads Uzbek with a wrong-language voice — Uzbek audio controls
+ * only appear when an actual Uzbek voice is installed in the browser/OS.
  */
 
-let koVoice = null;
-let uzVoice = null;
+const voiceByLang = { ko: null, uz: null, en: null };
 let initialized = false;
 const listeners = new Set();
 
@@ -18,28 +17,37 @@ export function isTtsSupported() {
   return typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
 }
 
+function pickVoice(voices, lang) {
+  const list = voices.filter((v) => v.lang && v.lang.toLowerCase().startsWith(lang));
+  if (list.length === 0) return null;
+  if (lang === 'ko') {
+    return (
+      list.find((v) => v.lang.toLowerCase() === 'ko-kr' && /google|microsoft|natural|yuna|sora|heami/i.test(v.name)) ||
+      list.find((v) => v.lang.toLowerCase() === 'ko-kr') ||
+      list[0]
+    );
+  }
+  if (lang === 'en') {
+    return (
+      list.find((v) => v.lang.toLowerCase() === 'en-gb' && /google|microsoft|natural|ryan|sonia|libby/i.test(v.name)) ||
+      list.find((v) => v.lang.toLowerCase() === 'en-us' && /google|microsoft|natural|aria|guy|jenny/i.test(v.name)) ||
+      list.find((v) => v.lang.toLowerCase().startsWith('en')) ||
+      list[0]
+    );
+  }
+  // uz: strict, exact uz-UZ first
+  return list.find((v) => v.lang.toLowerCase() === 'uz-uz') || list[0];
+}
+
 /**
- * Refreshes discovered Korean and Uzbek voices.
+ * Refreshes discovered voices.
  */
 function discoverVoices() {
   if (!isTtsSupported()) return;
   const voices = window.speechSynthesis.getVoices() || [];
-
-  // Prefer ko-KR exact match, then any ko* voice, favoring non-compact/Google/Microsoft natural voices
-  const koVoices = voices.filter((v) => v.lang && v.lang.toLowerCase().startsWith('ko'));
-  koVoice =
-    koVoices.find((v) => v.lang.toLowerCase() === 'ko-kr' && /google|microsoft|natural|yuna|sora|heami/i.test(v.name)) ||
-    koVoices.find((v) => v.lang.toLowerCase() === 'ko-kr') ||
-    koVoices[0] ||
-    null;
-
-  // Strictly check for actual Uzbek voice (uz / uz-UZ / uz-Latn)
-  const uzVoices = voices.filter((v) => v.lang && v.lang.toLowerCase().startsWith('uz'));
-  uzVoice =
-    uzVoices.find((v) => v.lang.toLowerCase() === 'uz-uz') ||
-    uzVoices[0] ||
-    null;
-
+  for (const lang of Object.keys(voiceByLang)) {
+    voiceByLang[lang] = pickVoice(voices, lang);
+  }
   for (const cb of listeners) {
     try {
       cb(getVoiceStatus());
@@ -73,15 +81,31 @@ export function initTts(onChange) {
 }
 
 /**
- * Returns the availability and names of Korean & Uzbek voices.
+ * Voice availability per base language code.
+ * ko / en fall back to the browser's default voice for that language tag,
+ * uz requires a real installed Uzbek voice.
  */
 export function getVoiceStatus() {
+  const supported = isTtsSupported();
   return {
-    supported: isTtsSupported(),
-    hasKoreanVoice: Boolean(koVoice),
-    koreanVoiceName: koVoice ? `${koVoice.name} (${koVoice.lang})` : 'Browser default (ko-KR)',
-    hasUzbekVoice: Boolean(uzVoice),
-    uzbekVoiceName: uzVoice ? `${uzVoice.name} (${uzVoice.lang})` : null,
+    supported,
+    voices: {
+      ko: {
+        has: supported,
+        name: voiceByLang.ko ? `${voiceByLang.ko.name} (${voiceByLang.ko.lang})` : null,
+        installed: Boolean(voiceByLang.ko),
+      },
+      en: {
+        has: supported && Boolean(voiceByLang.en),
+        name: voiceByLang.en ? `${voiceByLang.en.name} (${voiceByLang.en.lang})` : null,
+        installed: Boolean(voiceByLang.en),
+      },
+      uz: {
+        has: supported && Boolean(voiceByLang.uz),
+        name: voiceByLang.uz ? `${voiceByLang.uz.name} (${voiceByLang.uz.lang})` : null,
+        installed: Boolean(voiceByLang.uz),
+      },
+    },
   };
 }
 
@@ -98,18 +122,22 @@ export function stopSpeech() {
 }
 
 /**
- * Speaks Korean text using the best detected `ko-KR` voice.
+ * Speaks `text` in a base language code ('ko' | 'en' | 'uz').
  * @param {string} text
+ * @param {'ko'|'en'|'uz'} lang
  * @param {number} [rate=1.0] - Use 0.75 for slow shadowing
  * @returns {boolean} true if speech started
  */
-export function speakKorean(text, rate = 1.0) {
+export function speak(text, lang, rate = 1.0) {
   if (!isTtsSupported() || !text) return false;
-  stopSpeech();
+  const voice = voiceByLang[lang];
+  if (lang === 'uz' && !voice) return false;
+  if (lang !== 'ko' && lang !== 'en' && lang !== 'uz') return false;
 
+  stopSpeech();
   const utterance = new SpeechSynthesisUtterance(String(text).trim());
-  utterance.lang = koVoice?.lang || 'ko-KR';
-  if (koVoice) utterance.voice = koVoice;
+  utterance.lang = voice?.lang || (lang === 'en' ? 'en-US' : 'ko-KR');
+  if (voice) utterance.voice = voice;
   utterance.rate = Math.max(0.5, Math.min(1.5, Number(rate) || 1.0));
   utterance.pitch = 1.0;
 
@@ -121,26 +149,12 @@ export function speakKorean(text, rate = 1.0) {
   }
 }
 
-/**
- * Speaks Uzbek text ONLY if a real Uzbek voice exists in the browser/OS.
- * @param {string} text
- * @param {number} [rate=1.0]
- * @returns {boolean} true if speech started, false if no Uzbek voice available
- */
+/** Speaks Korean text using the best detected `ko-KR` voice. */
+export function speakKorean(text, rate = 1.0) {
+  return speak(text, 'ko', rate);
+}
+
+/** Speaks Uzbek text ONLY if a real Uzbek voice exists in the browser/OS. */
 export function speakUzbek(text, rate = 1.0) {
-  if (!isTtsSupported() || !uzVoice || !text) return false;
-  stopSpeech();
-
-  const utterance = new SpeechSynthesisUtterance(String(text).trim());
-  utterance.lang = uzVoice.lang;
-  utterance.voice = uzVoice;
-  utterance.rate = Math.max(0.5, Math.min(1.5, Number(rate) || 1.0));
-  utterance.pitch = 1.0;
-
-  try {
-    window.speechSynthesis.speak(utterance);
-    return true;
-  } catch {
-    return false;
-  }
+  return speak(text, 'uz', rate);
 }

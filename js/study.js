@@ -9,7 +9,8 @@
 import { resolveDirection, getCardSidePair } from './storage.js';
 import { reviewCard, getIntervalPreviews, isCardDue, countDueCards, formatInterval } from './srs.js';
 import { gradeAnswer } from './grading.js';
-import { speakKorean, speakUzbek, getVoiceStatus } from './tts.js';
+import { speak, getVoiceStatus } from './tts.js';
+import { t, langCode } from './i18n.js';
 
 /** Utility: Fisher-Yates shuffle returning a new array. */
 export function shuffle(arr) {
@@ -52,28 +53,30 @@ function pickDistractors(cards, targetCard, resolvedDir, maxDistractors = 3) {
 }
 
 /**
+ * Resolves the real language code ('ko' | 'uz' | 'en') of a card side.
+ * Internally 'ko' means side A (term) and 'uz' means side B (definition);
+ * the set's langA / langB decide which language those actually hold.
+ */
+export function sideLang(set, slot) {
+  return slot === 'ko' ? set?.langA || 'ko' : set?.langB || 'uz';
+}
+
+/**
  * Helper to trigger TTS safely based on language and voice availability.
  */
 function playCardAudio(text, lang, slow = false) {
   const rate = slow ? 0.75 : 1.0;
-  if (lang === 'ko') {
-    speakKorean(text, rate);
-  } else if (lang === 'uz' && getVoiceStatus().hasUzbekVoice) {
-    speakUzbek(text, rate);
-  }
+  const availability = getVoiceStatus().voices[lang];
+  if (availability && availability.has) speak(text, lang, rate);
 }
 
 /**
- * Sets visibility on an audio button based on language (only show Uzbek if browser has an `uz` voice).
+ * Shows an audio button only when the browser can pronounce that language.
  */
 function configureAudioButton(btn, lang) {
   if (!btn) return;
-  const status = getVoiceStatus();
-  if (lang === 'ko') {
-    btn.classList.toggle('hidden', !status.supported);
-  } else {
-    btn.classList.toggle('hidden', !status.hasUzbekVoice);
-  }
+  const availability = getVoiceStatus().voices[lang];
+  btn.classList.toggle('hidden', !(availability && availability.has));
 }
 
 /* ============================================================================
@@ -162,9 +165,9 @@ export function createFlashcardsController({ getActiveSet, getSettings, onSave, 
       els.progressLabel.textContent = '0 / 0';
       els.progressFill.style.width = '0%';
       els.complete.innerHTML = `
-        <h2>No cards match this filter</h2>
-        <p class="muted">Try turning off "Starred" or "Due" filters, or add cards to this set.</p>
-        <button type="button" class="btn btn-primary" id="fc-reset-filters-btn">Show All Cards</button>
+        <h2>${t('No cards match this filter')}</h2>
+        <p class="muted">${t('Try turning off "Starred" or "Due" filters, or add cards to this set.')}</p>
+        <button type="button" class="btn btn-primary" id="fc-reset-filters-btn">${t('Show All Cards')}</button>
       `;
       els.complete.querySelector('#fc-reset-filters-btn')?.addEventListener('click', () => {
         els.starredOnly.checked = false;
@@ -181,11 +184,11 @@ export function createFlashcardsController({ getActiveSet, getSettings, onSave, 
       els.progressFill.style.width = '100%';
       const learningCount = stillLearningIds.size;
       els.complete.innerHTML = `
-        <h2>Session Complete!</h2>
-        <p class="muted">Got it: <strong>${gotItIds.size}</strong> · Still learning: <strong>${learningCount}</strong></p>
+        <h2>${t('Session Complete!')}</h2>
+        <p class="muted">${t('Got it: {g} · Still learning: {l}', { g: gotItIds.size, l: learningCount })}</p>
         <div class="empty-actions">
-          ${learningCount > 0 ? '<button type="button" class="btn btn-soft-amber" id="fc-retry-learning">Study Still Learning Only</button>' : ''}
-          <button type="button" class="btn btn-primary" id="fc-restart-all">Restart Deck</button>
+          ${learningCount > 0 ? `<button type="button" class="btn btn-soft-amber" id="fc-retry-learning">${t('Study Still Learning Only')}</button>` : ''}
+          <button type="button" class="btn btn-primary" id="fc-restart-all">${t('Restart Deck')}</button>
         </div>
       `;
       els.complete.querySelector('#fc-retry-learning')?.addEventListener('click', () => {
@@ -209,25 +212,32 @@ export function createFlashcardsController({ getActiveSet, getSettings, onSave, 
     const resolvedDir = resolveDirection(settings.direction, index);
     const { prompt, answer, promptLang, answerLang } = getCardSidePair(card, resolvedDir);
 
-    els.progressLabel.textContent = `${index + 1} / ${deck.length}${onlyLearningMode ? ' · Learning' : ''}`;
+    els.progressLabel.textContent = `${index + 1} / ${deck.length}${onlyLearningMode ? t(' · Learning') : ''}`;
     els.progressFill.style.width = `${Math.round(((index + 1) / deck.length) * 100)}%`;
 
+    const promptActual = sideLang(activeSet, promptLang);
+    const answerActual = sideLang(activeSet, answerLang);
+
     els.card.classList.toggle('flipped', flipped);
-    els.frontLang.textContent = promptLang.toUpperCase();
-    els.backLang.textContent = answerLang.toUpperCase();
+    els.frontLang.textContent = langCode(promptActual);
+    els.backLang.textContent = langCode(answerActual);
 
     els.frontText.textContent = prompt;
-    els.frontText.classList.toggle('hangul', promptLang === 'ko');
+    els.frontText.classList.toggle('hangul', promptActual === 'ko');
     els.backText.textContent = answer;
-    els.backText.classList.toggle('hangul', answerLang === 'ko');
+    els.backText.classList.toggle('hangul', answerActual === 'ko');
 
     const srs = card.srs || { reps: 0, interval: 0, ease: 2.5, dueDate: '' };
-    els.srsMeta.textContent = `Interval: ${formatInterval(srs.interval)} · Ease: ${srs.ease} · Reps: ${srs.reps}`;
+    els.srsMeta.textContent = t('Interval: {i} · Ease: {e} · Reps: {r}', {
+      i: t(formatInterval(srs.interval)),
+      e: srs.ease,
+      r: srs.reps,
+    });
 
-    configureAudioButton(els.frontAudio, promptLang);
-    configureAudioButton(els.frontAudioSlow, promptLang);
-    configureAudioButton(els.backAudio, answerLang);
-    configureAudioButton(els.backAudioSlow, answerLang);
+    configureAudioButton(els.frontAudio, promptActual);
+    configureAudioButton(els.frontAudioSlow, promptActual);
+    configureAudioButton(els.backAudio, answerActual);
+    configureAudioButton(els.backAudioSlow, answerActual);
 
     const starChar = card.starred ? '★' : '☆';
     [els.starBtn, els.starBtnBack].forEach((b) => {
@@ -253,7 +263,9 @@ export function createFlashcardsController({ getActiveSet, getSettings, onSave, 
       const card = getCurrentCard();
       const resolvedDir = resolveDirection(settings.direction, index);
       const { answer, answerLang } = getCardSidePair(card, resolvedDir);
-      if (answerLang === 'ko') playCardAudio(answer, 'ko', settings.slowTTS);
+      const actual = sideLang(getActiveSet(), answerLang);
+      const availability = getVoiceStatus().voices[actual];
+      if (availability && availability.has) playCardAudio(answer, actual, settings.slowTTS);
     }
   }
 
@@ -263,7 +275,7 @@ export function createFlashcardsController({ getActiveSet, getSettings, onSave, 
     card.starred = !card.starred;
     onSave();
     render();
-    onToast(card.starred ? 'Starred card ★' : 'Removed star');
+    onToast(card.starred ? t('Starred card ★') : t('Removed star'));
   }
 
   function rateSrs(quality) {
@@ -278,7 +290,7 @@ export function createFlashcardsController({ getActiveSet, getSettings, onSave, 
       stillLearningIds.delete(card.id);
     }
     onSave();
-    onToast(`Scheduled next review in ${formatInterval(card.srs.interval)}`);
+    onToast(t('Scheduled next review in {i}', { i: t(formatInterval(card.srs.interval)) }));
     flipped = false;
     index += 1;
     render();
@@ -336,7 +348,11 @@ export function createFlashcardsController({ getActiveSet, getSettings, onSave, 
       if (!card) return;
       const resolvedDir = resolveDirection(getSettings().direction, index);
       const pair = getCardSidePair(card, resolvedDir);
-      playCardAudio(isFront ? pair.prompt : pair.answer, isFront ? pair.promptLang : pair.answerLang, slow);
+      playCardAudio(
+        isFront ? pair.prompt : pair.answer,
+        sideLang(getActiveSet(), isFront ? pair.promptLang : pair.answerLang),
+        slow
+      );
     };
 
     els.frontAudio.addEventListener('click', audioHandler(true, false));
@@ -367,7 +383,7 @@ export function createFlashcardsController({ getActiveSet, getSettings, onSave, 
       index = 0;
       flipped = false;
       render();
-      onToast('Deck shuffled');
+      onToast(t('Deck shuffled'));
     });
 
     els.starredOnly.addEventListener('change', () => buildDeck());
@@ -456,7 +472,9 @@ export function createLearnController({ getActiveSet, getSettings, onSave }) {
     if (els.starredOnly.checked) pool = pool.filter((c) => c.starred);
 
     stages = new Map();
-    pool.forEach((c) => stages.set(c.id, 0));
+    // A 1-card deck has no distractors, so skip the MCQ stage entirely for it.
+    const mcqEligible = pool.length >= 2;
+    pool.forEach((c) => stages.set(c.id, mcqEligible ? 0 : 1));
     queue = shuffle(pool);
     totalCards = pool.length;
     awaitingNext = false;
@@ -465,7 +483,7 @@ export function createLearnController({ getActiveSet, getSettings, onSave }) {
 
   function updateProgress() {
     const mastered = getMasteredCount();
-    els.masteryLabel.textContent = `${mastered} / ${totalCards} mastered`;
+    els.masteryLabel.textContent = t('{i} / {n} mastered', { i: mastered, n: totalCards });
     els.progressFill.style.width = totalCards > 0 ? `${Math.round((mastered / totalCards) * 100)}%` : '0%';
   }
 
@@ -479,9 +497,9 @@ export function createLearnController({ getActiveSet, getSettings, onSave }) {
       els.cardEl.classList.add('hidden');
       els.completeEl.classList.remove('hidden');
       els.completeEl.innerHTML = `
-        <h2>No cards to study</h2>
-        <p class="muted">Turn off "Starred" filter or add cards to this set.</p>
-        <button type="button" class="btn btn-primary" id="learn-reset-btn">Show All Cards</button>
+        <h2>${t('No cards to study')}</h2>
+        <p class="muted">${t('Turn off "Starred" filter or add cards to this set.')}</p>
+        <button type="button" class="btn btn-primary" id="learn-reset-btn">${t('Show All Cards')}</button>
       `;
       els.completeEl.querySelector('#learn-reset-btn')?.addEventListener('click', () => {
         els.starredOnly.checked = false;
@@ -494,9 +512,9 @@ export function createLearnController({ getActiveSet, getSettings, onSave }) {
       els.cardEl.classList.add('hidden');
       els.completeEl.classList.remove('hidden');
       els.completeEl.innerHTML = `
-        <h2>100% Mastered!</h2>
-        <p class="muted">You completed both MCQ and typed recall for all ${totalCards} cards.</p>
-        <button type="button" class="btn btn-primary" id="learn-restart-btn">Practice Again</button>
+        <h2>${t('100% Mastered!')}</h2>
+        <p class="muted">${t('You completed both MCQ and typed recall for all {n} cards.', { n: totalCards })}</p>
+        <button type="button" class="btn btn-primary" id="learn-restart-btn">${t('Practice Again')}</button>
       `;
       els.completeEl.querySelector('#learn-restart-btn')?.addEventListener('click', startSession);
       return;
@@ -513,11 +531,16 @@ export function createLearnController({ getActiveSet, getSettings, onSave }) {
 
     current = { card, stage, resolvedDir, pair };
 
-    els.stageBadge.textContent = stage === 0 ? 'Stage 1 · Multiple Choice' : 'Stage 2 · Written Recall';
-    els.promptLang.textContent = pair.promptLang.toUpperCase();
+    const activeSet = getActiveSet();
+    const promptActual = sideLang(activeSet, pair.promptLang);
+    const answerActual = sideLang(activeSet, pair.answerLang);
+
+    els.stageBadge.textContent =
+      stage === 0 ? t('Stage 1 · Multiple Choice') : t('Stage 2 · Written Recall');
+    els.promptLang.textContent = langCode(promptActual);
     els.promptText.textContent = pair.prompt;
-    els.promptText.classList.toggle('hangul', pair.promptLang === 'ko');
-    configureAudioButton(els.audioBtn, pair.promptLang);
+    els.promptText.classList.toggle('hangul', promptActual === 'ko');
+    configureAudioButton(els.audioBtn, promptActual);
 
     els.starBtn.textContent = card.starred ? '★' : '☆';
     els.starBtn.classList.toggle('starred', Boolean(card.starred));
@@ -531,7 +554,7 @@ export function createLearnController({ getActiveSet, getSettings, onSave }) {
       els.mcqGrid.innerHTML = options
         .map(
           (opt) =>
-            `<button type="button" class="mcq-option ${pair.answerLang === 'ko' ? 'hangul' : ''}" data-opt="${esc(opt)}">${esc(opt)}</button>`
+            `<button type="button" class="mcq-option ${answerActual === 'ko' ? 'hangul' : ''}" data-opt="${esc(opt)}">${esc(opt)}</button>`
         )
         .join('');
 
@@ -542,8 +565,13 @@ export function createLearnController({ getActiveSet, getSettings, onSave }) {
       els.mcqGrid.classList.add('hidden');
       els.typedForm.classList.remove('hidden');
       els.typedInput.value = '';
-      els.typedInput.placeholder = pair.answerLang === 'ko' ? 'Type Korean (Hangul)…' : 'Type Uzbek meaning…';
-      els.typedInput.classList.toggle('hangul', pair.answerLang === 'ko');
+      els.typedInput.placeholder =
+        answerActual === 'ko'
+          ? t('Type Korean (Hangul)…')
+          : answerActual === 'en'
+            ? t('Type English…')
+            : t('Type Uzbek meaning…');
+      els.typedInput.classList.toggle('hangul', answerActual === 'ko');
       setTimeout(() => els.typedInput.focus(), 50);
     }
   }
@@ -588,7 +616,9 @@ export function createLearnController({ getActiveSet, getSettings, onSave }) {
 
     showFeedback(
       isCorrect ? 'exact' : 'wrong',
-      isCorrect ? 'Correct! Moving to typed recall next.' : `Not quite. Correct answer: ${current.pair.answer}`,
+      isCorrect
+        ? t('Correct! Moving to typed recall next.')
+        : t('Not quite. Correct answer: {a}', { a: current.pair.answer }),
       isCorrect
     );
   }
@@ -606,7 +636,13 @@ export function createLearnController({ getActiveSet, getSettings, onSave }) {
   els.nextBtn.addEventListener('click', nextQuestion);
   els.starredOnly.addEventListener('change', startSession);
   els.audioBtn.addEventListener('click', () => {
-    if (current) playCardAudio(current.pair.prompt, current.pair.promptLang, getSettings().slowTTS);
+    if (current) {
+      playCardAudio(
+        current.pair.prompt,
+        sideLang(getActiveSet(), current.pair.promptLang),
+        getSettings().slowTTS
+      );
+    }
   });
   els.starBtn.addEventListener('click', () => {
     if (!current) return;
@@ -671,7 +707,7 @@ export function createTestController({ getActiveSet, getSettings, onToast }) {
     const allCards = getActiveSet()?.cards || [];
     const pool = specificCards ? specificCards.slice() : getCandidatePool();
     if (pool.length === 0) {
-      onToast('No cards available for test.');
+      onToast(t('No cards available for test.'));
       return;
     }
 
@@ -682,7 +718,7 @@ export function createTestController({ getActiveSet, getSettings, onToast }) {
     if (els.typeWritten.checked) enabledTypes.push('written');
 
     if (enabledTypes.length === 0) {
-      onToast('Select at least one question type.');
+      onToast(t('Select at least one question type.'));
       return;
     }
 
@@ -779,6 +815,7 @@ export function createTestController({ getActiveSet, getSettings, onToast }) {
     els.results.classList.add('hidden');
     els.activeForm.classList.remove('hidden');
 
+    const set = getActiveSet();
     let qNum = 1;
     els.qContainer.innerHTML = questions
       .map((q) => {
@@ -788,16 +825,16 @@ export function createTestController({ getActiveSet, getSettings, onToast }) {
           return `
             <div class="card test-q-card">
               <div class="test-q-header">
-                <span class="badge badge-primary">Matching Pairs (#${startNum}–${qNum - 1})</span>
+                <span class="badge badge-primary">${t('Matching Pairs (#{a}–{b})', { a: startNum, b: qNum - 1 })}</span>
               </div>
               <div class="match-grid">
                 ${q.items
                   .map(
                     (it, i) => `
                   <div class="match-row">
-                    <div class="match-term ${it.promptLang === 'ko' ? 'hangul' : ''}">${esc(it.prompt)}</div>
+                    <div class="match-term ${sideLang(set, it.promptLang) === 'ko' ? 'hangul' : ''}">${esc(it.prompt)}</div>
                     <select class="select" name="${q.id}_${i}" required>
-                      <option value="">Choose match…</option>
+                      <option value="">${t('Choose match…')}</option>
                       ${q.answerOptions.map((opt) => `<option value="${esc(opt)}">${esc(opt)}</option>`).join('')}
                     </select>
                   </div>`
@@ -813,17 +850,17 @@ export function createTestController({ getActiveSet, getSettings, onToast }) {
           return `
             <div class="card test-q-card">
               <div class="test-q-header">
-                <span class="badge">Question ${num} · Multiple Choice</span>
-                <span class="lang-badge">${q.pair.promptLang.toUpperCase()} → ${q.pair.answerLang.toUpperCase()}</span>
+                <span class="badge">${t('Question {n} · Multiple Choice', { n: num })}</span>
+                <span class="lang-badge">${langCode(sideLang(set, q.pair.promptLang))} → ${langCode(sideLang(set, q.pair.answerLang))}</span>
               </div>
-              <div class="test-q-prompt ${q.pair.promptLang === 'ko' ? 'hangul' : ''}">${esc(q.pair.prompt)}</div>
+              <div class="test-q-prompt ${sideLang(set, q.pair.promptLang) === 'ko' ? 'hangul' : ''}">${esc(q.pair.prompt)}</div>
               <div class="mcq-grid">
                 ${q.options
                   .map(
                     (opt) => `
                   <label class="mcq-option" style="display:flex;align-items:center;gap:0.5rem;">
                     <input type="radio" name="${q.id}" value="${esc(opt)}" />
-                    <span class="${q.pair.answerLang === 'ko' ? 'hangul' : ''}">${esc(opt)}</span>
+                    <span class="${sideLang(set, q.pair.answerLang) === 'ko' ? 'hangul' : ''}">${esc(opt)}</span>
                   </label>`
                   )
                   .join('')}
@@ -836,20 +873,20 @@ export function createTestController({ getActiveSet, getSettings, onToast }) {
           return `
             <div class="card test-q-card">
               <div class="test-q-header">
-                <span class="badge">Question ${num} · True / False</span>
-                <span class="lang-badge">${q.pair.promptLang.toUpperCase()} → ${q.pair.answerLang.toUpperCase()}</span>
+                <span class="badge">${t('Question {n} · True / False', { n: num })}</span>
+                <span class="lang-badge">${langCode(sideLang(set, q.pair.promptLang))} → ${langCode(sideLang(set, q.pair.answerLang))}</span>
               </div>
               <div class="test-q-prompt">
-                <span class="${q.pair.promptLang === 'ko' ? 'hangul' : ''}">${esc(q.pair.prompt)}</span>
+                <span class="${sideLang(set, q.pair.promptLang) === 'ko' ? 'hangul' : ''}">${esc(q.pair.prompt)}</span>
                 <span class="muted"> = </span>
-                <span class="${q.pair.answerLang === 'ko' ? 'hangul' : ''}">${esc(q.shownAnswer)}</span>
+                <span class="${sideLang(set, q.pair.answerLang) === 'ko' ? 'hangul' : ''}">${esc(q.shownAnswer)}</span>
               </div>
               <div class="mcq-grid">
                 <label class="mcq-option" style="display:flex;align-items:center;gap:0.5rem;">
-                  <input type="radio" name="${q.id}" value="true" /> True
+                  <input type="radio" name="${q.id}" value="true" /> ${t('True')}
                 </label>
                 <label class="mcq-option" style="display:flex;align-items:center;gap:0.5rem;">
-                  <input type="radio" name="${q.id}" value="false" /> False
+                  <input type="radio" name="${q.id}" value="false" /> ${t('False')}
                 </label>
               </div>
             </div>
@@ -860,11 +897,11 @@ export function createTestController({ getActiveSet, getSettings, onToast }) {
         return `
           <div class="card test-q-card">
             <div class="test-q-header">
-              <span class="badge">Question ${num} · Written Recall</span>
-              <span class="lang-badge">${q.pair.promptLang.toUpperCase()} → ${q.pair.answerLang.toUpperCase()}</span>
+              <span class="badge">${t('Question {n} · Written Recall', { n: num })}</span>
+              <span class="lang-badge">${langCode(sideLang(set, q.pair.promptLang))} → ${langCode(sideLang(set, q.pair.answerLang))}</span>
             </div>
-            <div class="test-q-prompt ${q.pair.promptLang === 'ko' ? 'hangul' : ''}">${esc(q.pair.prompt)}</div>
-            <input type="text" class="input ${q.pair.answerLang === 'ko' ? 'hangul' : ''}" name="${q.id}" placeholder="Type your answer…" autocomplete="off" />
+            <div class="test-q-prompt ${sideLang(set, q.pair.promptLang) === 'ko' ? 'hangul' : ''}">${esc(q.pair.prompt)}</div>
+            <input type="text" class="input ${sideLang(set, q.pair.answerLang) === 'ko' ? 'hangul' : ''}" name="${q.id}" placeholder="${t('Type your answer…')}" autocomplete="off" />
           </div>
         `;
       })
@@ -890,10 +927,10 @@ export function createTestController({ getActiveSet, getSettings, onToast }) {
           else missedMap.set(it.card.id, it.card);
           reviewRows.push({
             prompt: it.prompt,
-            userAnswer: userVal || '(blank)',
+            userAnswer: userVal || t('(blank)'),
             expected: it.answer,
             status: ok ? 'exact' : 'wrong',
-            type: 'Match',
+            type: t('Match'),
           });
         });
       } else if (q.type === 'mcq') {
@@ -904,10 +941,10 @@ export function createTestController({ getActiveSet, getSettings, onToast }) {
         else missedMap.set(q.card.id, q.card);
         reviewRows.push({
           prompt: q.pair.prompt,
-          userAnswer: userVal || '(blank)',
+          userAnswer: userVal || t('(blank)'),
           expected: q.pair.answer,
           status: ok ? 'exact' : 'wrong',
-          type: 'MCQ',
+          type: t('MCQ'),
         });
       } else if (q.type === 'tf') {
         total += 1;
@@ -918,10 +955,11 @@ export function createTestController({ getActiveSet, getSettings, onToast }) {
         else missedMap.set(q.card.id, q.card);
         reviewRows.push({
           prompt: `${q.pair.prompt} = ${q.shownAnswer}`,
-          userAnswer: userVal || '(blank)',
-          expected: `${q.isActuallyTrue ? 'True' : 'False'} (${q.pair.answer})`,
+          userAnswer:
+            userVal === 'true' ? t('True') : userVal === 'false' ? t('False') : t('(blank)'),
+          expected: `${q.isActuallyTrue ? t('True') : t('False')} (${q.pair.answer})`,
           status: ok ? 'exact' : 'wrong',
-          type: 'T/F',
+          type: t('T/F'),
         });
       } else {
         total += 1;
@@ -931,10 +969,10 @@ export function createTestController({ getActiveSet, getSettings, onToast }) {
         else missedMap.set(q.card.id, q.card);
         reviewRows.push({
           prompt: q.pair.prompt,
-          userAnswer: userVal || '(blank)',
+          userAnswer: userVal || t('(blank)'),
           expected: q.pair.answer,
           status: res.status,
-          type: 'Written',
+          type: t('Written'),
         });
       }
     }
@@ -947,25 +985,25 @@ export function createTestController({ getActiveSet, getSettings, onToast }) {
     els.results.innerHTML = `
       <div class="card score-hero">
         <div class="score-value">${pct}%</div>
-        <p class="muted">${correct} of ${total} correct</p>
+        <p class="muted">${t('{c} of {t} correct', { c: correct, t: total })}</p>
         <div class="empty-actions">
-          ${lastMissedCards.length > 0 ? `<button type="button" class="btn btn-soft-amber" id="btn-retry-missed">Retry Missed Only (${lastMissedCards.length})</button>` : ''}
-          <button type="button" class="btn btn-primary" id="btn-new-random-test">New Random Test</button>
-          <button type="button" class="btn btn-secondary" id="btn-test-config-again">Change Settings</button>
+          ${lastMissedCards.length > 0 ? `<button type="button" class="btn btn-soft-amber" id="btn-retry-missed">${t('Retry Missed Only ({n})', { n: lastMissedCards.length })}</button>` : ''}
+          <button type="button" class="btn btn-primary" id="btn-new-random-test">${t('New Random Test')}</button>
+          <button type="button" class="btn btn-secondary" id="btn-test-config-again">${t('Change Settings')}</button>
         </div>
       </div>
 
       <div class="card" style="margin-top:0.9rem;">
-        <h3 class="section-title" style="margin-bottom:0.75rem;">Answer Review</h3>
+        <h3 class="section-title" style="margin-bottom:0.75rem;">${t('Answer Review')}</h3>
         <div class="table-wrap">
           <table class="preview-table review-table">
             <thead>
               <tr>
-                <th>Type</th>
-                <th>Prompt</th>
-                <th>Your Answer</th>
-                <th>Correct Answer</th>
-                <th>Result</th>
+                <th>${t('Type')}</th>
+                <th>${t('Prompt')}</th>
+                <th>${t('Your Answer')}</th>
+                <th>${t('Correct Answer')}</th>
+                <th>${t('Result')}</th>
               </tr>
             </thead>
             <tbody>
@@ -973,13 +1011,13 @@ export function createTestController({ getActiveSet, getSettings, onToast }) {
                 .map(
                   (r) => `
                 <tr>
-                  <td data-label="Type"><span class="badge">${r.type}</span></td>
-                  <td data-label="Prompt">${esc(r.prompt)}</td>
-                  <td data-label="Your Answer">${esc(r.userAnswer)}</td>
-                  <td data-label="Correct Answer">${esc(r.expected)}</td>
-                  <td data-label="Result">
+                  <td data-label="${t('Type')}"><span class="badge">${r.type}</span></td>
+                  <td data-label="${t('Prompt')}">${esc(r.prompt)}</td>
+                  <td data-label="${t('Your Answer')}">${esc(r.userAnswer)}</td>
+                  <td data-label="${t('Correct Answer')}">${esc(r.expected)}</td>
+                  <td data-label="${t('Result')}">
                     <span class="badge ${r.status === 'exact' ? 'badge-emerald' : r.status === 'almost' ? 'badge-amber' : 'badge-rose'}">
-                      ${r.status === 'exact' ? '✓ Correct' : r.status === 'almost' ? '~ Almost' : '✗ Wrong'}
+                      ${r.status === 'exact' ? t('✓ Correct') : r.status === 'almost' ? t('~ Almost') : t('✗ Wrong')}
                     </span>
                   </td>
                 </tr>`

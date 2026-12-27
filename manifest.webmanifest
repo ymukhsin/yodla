@@ -1,7 +1,7 @@
 {
-  "name": "Yodla — Korean ↔ Uzbek Flashcards",
+  "name": "Yodla — Flashcards & Quiz",
   "short_name": "Yodla",
-  "description": "Fast, zero-cost, offline-first Korean ↔ Uzbek flashcard, SM-2 spaced repetition, Learn, and Quiz PWA.",
+  "description": "Fast, zero-cost, offline-first flashcard, SM-2 spaced repetition, Learn and Quiz PWA — Korean, Uzbek and English.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

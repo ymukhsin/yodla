@@ -20,7 +20,8 @@ import {
   exportToCsv,
   triggerDownload,
 } from './importer.js';
-import { initTts, getVoiceStatus, speakKorean, stopSpeech } from './tts.js';
+import { initTts, getVoiceStatus, speak, stopSpeech } from './tts.js';
+import { t, getLang, setLang, applyI18n, langName, langCode } from './i18n.js';
 import {
   createFlashcardsController,
   createLearnController,
@@ -30,8 +31,57 @@ import {
 
 const PREVIEW_CAP = 50;
 
-/** "1 card" / "2 cards" */
-const cardCountLabel = (n) => `${n} card${n === 1 ? '' : 's'}`;
+/** "1 card" / "2 cards" — Uzbek has no plural suffix after numbers: "1 karta" / "12 karta". */
+const cardCountLabel = (n) => {
+  const en = `${n} card${n === 1 ? '' : 's'}`;
+  return getLang() === 'uz' ? t('{n} cards', { n }) : en;
+};
+
+/** Language pairs offered in the set editor: [side A (term), side B (definition)] */
+const LANG_PAIRS = [
+  ['ko', 'uz'],
+  ['uz', 'ko'],
+  ['en', 'uz'],
+  ['uz', 'en'],
+  ['ko', 'en'],
+  ['en', 'ko'],
+];
+
+/** Placeholder text for the add-card inputs, per base language. */
+const LANG_PLACEHOLDER = { ko: '한국어 (Korean)', uz: "O'zbekcha (Uzbek)", en: 'English' };
+
+/** Languages of the active set (falls back to the first set, then KO/UZ). */
+function activeLangs() {
+  const s = getActiveSet() || state.store.sets[0];
+  return { a: s?.langA || 'ko', b: s?.langB || 'uz' };
+}
+
+/** Rewrites every direction pill from the current set's language pair. */
+function updateDirectionLabels() {
+  const { a, b } = activeLangs();
+  document.querySelectorAll('.dir-pill').forEach((btn) => {
+    if (btn.dataset.dir === 'ko-uz') btn.textContent = `${langCode(a)} → ${langCode(b)}`;
+    else if (btn.dataset.dir === 'uz-ko') btn.textContent = `${langCode(b)} → ${langCode(a)}`;
+    else btn.textContent = t('Mixed');
+  });
+}
+
+/** Resolves the stored language preference (auto → browser language). */
+function resolveLanguage() {
+  const pref = state.store.settings.language;
+  if (pref === 'en' || pref === 'uz') return pref;
+  const nav = (typeof navigator !== 'undefined' && navigator.language ? navigator.language : 'en').toLowerCase();
+  return nav.startsWith('uz') ? 'uz' : 'en';
+}
+
+/** Applies the active UI language to <html lang>, title and static markup. */
+function applyLanguage() {
+  const lang = setLang(resolveLanguage());
+  document.documentElement.lang = lang;
+  document.title = t('Yodla — Flashcards & Quiz');
+  applyI18n();
+  updateDirectionLabels();
+}
 
 const state = {
   store: loadStore(),
@@ -101,6 +151,7 @@ function showToast(message, actionLabel = null, onAction = null) {
 }
 
 function syncDirectionPills() {
+  updateDirectionLabels();
   const dir = state.store.settings.direction;
   document.querySelectorAll('.dir-pill').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.dir === dir);
@@ -194,11 +245,11 @@ function renderHome() {
           ${s.description ? `<p class="set-card-desc">${esc(s.description)}</p>` : ''}
           <div class="badge-row">
             <span class="badge">${cardCountLabel(total)}</span>
-            ${due > 0 ? `<span class="badge badge-amber">${due} due</span>` : '<span class="badge badge-emerald">All caught up</span>'}
+            ${due > 0 ? `<span class="badge badge-amber">${t('{n} due', { n: due })}</span>` : `<span class="badge badge-emerald">${t('All caught up')}</span>`}
             ${starred > 0 ? `<span class="badge badge-primary">★ ${starred}</span>` : ''}
-            <span class="badge">${mastery}% mastery</span>
+            <span class="badge">${t('{n}% mastery', { n: mastery })}</span>
           </div>
-          <div class="mini-progress" aria-label="Mastery ${mastery}%">
+          <div class="mini-progress" aria-label="${t('Mastery {n}%', { n: mastery })}">
             <div class="mini-progress-bar" style="width:${mastery}%"></div>
           </div>
         </button>
@@ -223,15 +274,34 @@ function renderSetDetail() {
   document.getElementById('set-desc-input').value = activeSet.description;
   document.getElementById('set-card-count').textContent = String(activeSet.cards.length);
 
+  // Language pair selector
+  const langSel = document.getElementById('set-lang-select');
+  if (langSel) {
+    langSel.innerHTML = LANG_PAIRS.map(
+      ([a, b]) => `<option value="${a}:${b}">${langName(a)} → ${langName(b)}</option>`
+    ).join('');
+    langSel.value = `${activeSet.langA || 'ko'}:${activeSet.langB || 'uz'}`;
+  }
+
+  // Add-card placeholders follow the set's languages
+  const addKo = document.getElementById('new-card-ko');
+  const addUz = document.getElementById('new-card-uz');
+  if (addKo && addUz) {
+    addKo.placeholder = LANG_PLACEHOLDER[activeSet.langA] || LANG_PLACEHOLDER.ko;
+    addUz.placeholder = LANG_PLACEHOLDER[activeSet.langB] || LANG_PLACEHOLDER.uz;
+    addKo.classList.toggle('hangul', activeSet.langA === 'ko');
+    addUz.classList.toggle('hangul', activeSet.langB === 'ko');
+  }
+
   const due = countDueCards(activeSet.cards);
   const starred = activeSet.cards.filter((c) => c.starred).length;
   const mastery = calculateMasteryPercent(activeSet.cards);
 
   document.getElementById('set-stats-row').innerHTML = `
     <span class="badge">${cardCountLabel(activeSet.cards.length)}</span>
-    <span class="badge ${due > 0 ? 'badge-amber' : 'badge-emerald'}">${due} due today</span>
-    <span class="badge badge-primary">★ ${starred} starred</span>
-    <span class="badge">${mastery}% mastered</span>
+    <span class="badge ${due > 0 ? 'badge-amber' : 'badge-emerald'}">${t('{n} due today', { n: due })}</span>
+    <span class="badge badge-primary">${t('★ {n} starred', { n: starred })}</span>
+    <span class="badge">${t('{n}% mastered', { n: mastery })}</span>
   `;
 
   const starredOnly = document.getElementById('editor-starred-only').checked;
@@ -239,7 +309,7 @@ function renderSetDetail() {
   const listEl = document.getElementById('card-editor-list');
 
   if (cardsToShow.length === 0) {
-    listEl.innerHTML = `<div class="card empty-state"><p class="muted">${starredOnly ? 'No starred cards yet.' : 'Add your first card above or use Bulk Import.'}</p></div>`;
+    listEl.innerHTML = `<div class="card empty-state"><p class="muted">${starredOnly ? t('No starred cards yet.') : t('Add your first card above or use Bulk Import.')}</p></div>`;
     return;
   }
 
@@ -248,12 +318,12 @@ function renderSetDetail() {
     .map(
       (c) => `
       <div class="editor-row" data-card-id="${esc(c.id)}">
-        <input type="text" class="input hangul edit-ko" value="${esc(c.ko)}" aria-label="Korean term" />
-        <input type="text" class="input edit-uz" value="${esc(c.uz)}" aria-label="Uzbek meaning" />
+        <input type="text" class="input ${activeSet.langA === 'ko' ? 'hangul' : ''} edit-ko" value="${esc(c.ko)}" aria-label="${t('Term')}" />
+        <input type="text" class="input ${activeSet.langB === 'ko' ? 'hangul' : ''} edit-uz" value="${esc(c.uz)}" aria-label="${t('Meaning')}" />
         <div class="editor-row-actions">
-          ${hasTts ? '<button type="button" class="icon-pill btn-speak-ko" title="Listen Korean">🔊</button>' : ''}
-          <button type="button" class="icon-pill star-btn ${c.starred ? 'starred' : ''}" title="Star card">${c.starred ? '★' : '☆'}</button>
-          <button type="button" class="icon-pill text-danger btn-del-card" title="Delete card">✕</button>
+          ${hasTts ? `<button type="button" class="icon-pill btn-speak-ko" title="${t('Listen')}">🔊</button>` : ''}
+          <button type="button" class="icon-pill star-btn ${c.starred ? 'starred' : ''}" title="${t('Star card')}">${c.starred ? '★' : '☆'}</button>
+          <button type="button" class="icon-pill text-danger btn-del-card" title="${t('Delete card')}">✕</button>
         </div>
       </div>`
     )
@@ -275,7 +345,7 @@ function renderSetDetail() {
       persist();
     });
     row.querySelector('.btn-speak-ko')?.addEventListener('click', () => {
-      speakKorean(card.ko, state.store.settings.slowTTS ? 0.75 : 1.0);
+      speak(card.ko, activeSet.langA || 'ko', state.store.settings.slowTTS ? 0.75 : 1.0);
     });
     row.querySelector('.star-btn').addEventListener('click', () => {
       card.starred = !card.starred;
@@ -287,7 +357,7 @@ function renderSetDetail() {
       activeSet.updatedAt = new Date().toISOString();
       persist();
       renderSetDetail();
-      showToast('Card deleted');
+      showToast(t('Card deleted'));
     });
   });
 }
@@ -304,14 +374,14 @@ function populateSetDropdowns() {
     .map((s) => `<option value="${esc(s.id)}">${esc(s.title)} (${s.cards.length})</option>`)
     .join('');
 
-  targetSelect.innerHTML = `<option value="__new__">+ Create new set</option>${optionsHtml}`;
+  targetSelect.innerHTML = `<option value="__new__">${t('+ Create new set')}</option>${optionsHtml}`;
   if (state.activeSetId && state.store.sets.some((s) => s.id === state.activeSetId)) {
     targetSelect.value = state.activeSetId;
   }
   document.getElementById('import-new-title').style.display =
     targetSelect.value === '__new__' ? '' : 'none';
 
-  exportSelect.innerHTML = optionsHtml || '<option value="">No sets</option>';
+  exportSelect.innerHTML = optionsHtml || `<option value="">${t('No sets')}</option>`;
   if (state.activeSetId && state.store.sets.some((s) => s.id === state.activeSetId)) {
     exportSelect.value = state.activeSetId;
   }
@@ -368,25 +438,48 @@ function renderImportPreviewTable() {
   const skipDupes = document.getElementById('import-skip-dupes').checked;
   const willImport = res.cards.filter((c) => !(skipDupes && c.isDuplicate)).length;
 
-  document.getElementById('import-summary-text').textContent =
-    `Detected: ${res.detectedDelimiter} · Parsed: ${cardCountLabel(res.cards.length)} · Duplicates: ${res.duplicateCount} · Skipped lines: ${res.skipped.length} · Ready to import: ${willImport}`;
+  document.getElementById('import-summary-text').textContent = t(
+    'Detected: {d} · Parsed: {n} · Duplicates: {x} · Skipped lines: {y} · Ready to import: {z}',
+    {
+      d: res.detectedDelimiter,
+      n: cardCountLabel(res.cards.length),
+      x: res.duplicateCount,
+      y: res.skipped.length,
+      z: willImport,
+    }
+  );
 
-  document.getElementById('btn-commit-import').textContent = `Import ${cardCountLabel(willImport)}`;
+  document.getElementById('btn-commit-import').textContent = t('Import {n}', {
+    n: cardCountLabel(willImport),
+  });
   document.getElementById('btn-commit-import').disabled = willImport === 0;
 
   const skippedBox = document.getElementById('import-skipped-box');
   if (res.skipped.length > 0) {
     skippedBox.classList.remove('hidden');
     skippedBox.innerHTML =
-      `<strong>Malformed / Skipped (${res.skipped.length}):</strong><br/>` +
+      `<strong>${esc(t('Malformed / Skipped ({n}):', { n: res.skipped.length }))}</strong><br/>` +
       res.skipped
         .slice(0, 20)
-        .map((s) => `Line ${s.lineNum}: <code>${esc(s.raw)}</code> — ${esc(s.reason)}`)
+        .map((s) => `${esc(t('Line {n}:', { n: s.lineNum }))} <code>${esc(s.raw)}</code> — ${esc(s.reason)}`)
         .join('<br/>') +
-      (res.skipped.length > 20 ? `<br/>…and ${res.skipped.length - 20} more` : '');
+      (res.skipped.length > 20 ? `<br/>${esc(t('…and {n} more', { n: res.skipped.length - 20 }))}` : '');
   } else {
     skippedBox.classList.add('hidden');
   }
+
+  // Column headers + swap button follow the target set's language pair
+  const targetId = document.getElementById('import-target-select').value;
+  const targetSet = state.store.sets.find((s) => s.id === targetId);
+  const pair = targetSet
+    ? { a: targetSet.langA || 'ko', b: targetSet.langB || 'uz' }
+    : { a: 'ko', b: 'uz' };
+  const thA = document.getElementById('import-th-a');
+  const thB = document.getElementById('import-th-b');
+  if (thA) thA.textContent = `${langName(pair.a)} (${langCode(pair.a)})`;
+  if (thB) thB.textContent = `${langName(pair.b)} (${langCode(pair.b)})`;
+  const swapBtn = document.getElementById('btn-swap-columns');
+  if (swapBtn) swapBtn.textContent = t('⇄ Swap {a} ↔ {b}', { a: langCode(pair.a), b: langCode(pair.b) });
 
   const tbody = document.getElementById('import-preview-tbody');
   const rows = state.importShowAll ? res.cards : res.cards.slice(0, PREVIEW_CAP);
@@ -398,8 +491,8 @@ function renderImportPreviewTable() {
         <td class="muted">${i + 1}</td>
         <td><input type="text" class="inline-cell-input hangul prev-ko" value="${esc(c.ko)}" /></td>
         <td><input type="text" class="inline-cell-input prev-uz" value="${esc(c.uz)}" /></td>
-        <td>${c.isDuplicate ? `<span class="badge badge-amber">${skipDupes ? 'Skip dupe' : 'Duplicate'}</span>` : '<span class="badge badge-emerald">Ready</span>'}</td>
-        <td><button type="button" class="icon-pill text-danger prev-del" title="Remove row">✕</button></td>
+        <td>${c.isDuplicate ? `<span class="badge badge-amber">${skipDupes ? t('Skip dupe') : t('Duplicate')}</span>` : `<span class="badge badge-emerald">${t('Ready')}</span>`}</td>
+        <td><button type="button" class="icon-pill text-danger prev-del" title="${t('Remove row')}">✕</button></td>
       </tr>`
     )
     .join('');
@@ -421,7 +514,7 @@ function renderImportPreviewTable() {
   const showAllBtn = document.getElementById('btn-show-all-preview');
   if (res.cards.length > PREVIEW_CAP && !state.importShowAll) {
     showAllBtn.classList.remove('hidden');
-    showAllBtn.textContent = `Show all ${res.cards.length} rows`;
+    showAllBtn.textContent = t('Show all {n} rows', { n: res.cards.length });
   } else {
     showAllBtn.classList.add('hidden');
   }
@@ -433,6 +526,7 @@ function renderImportPreviewTable() {
 
 function renderSettings() {
   const s = state.store.settings;
+  document.getElementById('setting-language').value = s.language;
   document.getElementById('setting-theme').value = s.theme;
   document.getElementById('setting-smart-grading').checked = s.smartGrading;
   document.getElementById('setting-autoplay-tts').checked = s.autoPlayTTS;
@@ -441,14 +535,24 @@ function renderSettings() {
   const voice = getVoiceStatus();
   const statusEl = document.getElementById('tts-status-text');
   if (!voice.supported) {
-    statusEl.textContent = 'Web Speech API is not supported in this browser.';
+    statusEl.textContent = t('Web Speech API is not supported in this browser.');
   } else {
-    statusEl.textContent = `Korean: ${voice.koreanVoiceName} · Uzbek: ${voice.hasUzbekVoice ? voice.uzbekVoiceName : 'No Uzbek voice installed (hidden safely)'}`;
+    statusEl.textContent = ['ko', 'en', 'uz']
+      .map((code) => {
+        const entry = voice.voices[code];
+        return `${langName(code)}: ${entry.has ? entry.name || t('Browser default') : t('No voice')}`;
+      })
+      .join(' · ');
   }
 
+  const testBtn = document.getElementById('btn-test-ko-voice');
+  if (testBtn) testBtn.textContent = t('Test {lang} 🔊', { lang: langCode(activeLangs().a) });
+
   const usage = getStorageUsage();
-  document.getElementById('storage-usage-text').textContent =
-    `Storage used: ${usage.usedKB} KB (~${usage.percentOf5MB}% of typical 5 MB browser quota)`;
+  document.getElementById('storage-usage-text').textContent = t(
+    'Storage used: {kb} KB (~{p}% of typical 5 MB browser quota)',
+    { kb: usage.usedKB, p: usage.percentOf5MB }
+  );
 }
 
 /* ============================================================================
@@ -474,6 +578,7 @@ function closeNewSetModal() {
 
 function init() {
   applyTheme(state.store.settings.theme);
+  applyLanguage();
 
   onStorageWarning((msg) => {
     const warn = document.getElementById('storage-warning');
@@ -565,14 +670,14 @@ function init() {
     persist();
     closeNewSetModal();
     navigate('set', newSet.id);
-    showToast(`Created "${title}"`);
+    showToast(t('Created "{title}"', { title }));
   });
 
   // Set detail events
   document.getElementById('set-title-input').addEventListener('change', (e) => {
     const s = getActiveSet();
     if (!s) return;
-    s.title = e.target.value.trim() || 'Untitled Set';
+    s.title = e.target.value.trim() || t('Untitled Set');
     s.updatedAt = new Date().toISOString();
     persist();
   });
@@ -601,7 +706,7 @@ function init() {
     koEl.focus();
     persist();
     renderSetDetail();
-    showToast('Card added');
+    showToast(t('Card added'));
   });
 
   document.getElementById('launch-flashcards').addEventListener('click', () => navigate('flashcards'));
@@ -626,7 +731,7 @@ function init() {
     state.store.sets.splice(idx, 1);
     persist();
     navigate('home');
-    showToast(`Deleted "${s.title}"`, 'Undo', () => {
+    showToast(t('Deleted "{title}"', { title: s.title }), t('Undo'), () => {
       if (!state.lastDeletedSet) return;
       state.store.sets.splice(state.lastDeletedSet.idx, 0, state.lastDeletedSet.set);
       state.lastDeletedSet = null;
@@ -674,7 +779,8 @@ function init() {
   document.getElementById('btn-swap-columns').addEventListener('click', () => {
     state.importSwap = !state.importSwap;
     recomputeImportPreview();
-    showToast('Swapped KO ↔ UZ columns');
+    const pair = activeLangs();
+    showToast(t('Swapped {a} ↔ {b} columns', { a: langCode(pair.a), b: langCode(pair.b) }));
   });
 
   document.getElementById('btn-show-all-preview').addEventListener('click', () => {
@@ -712,8 +818,12 @@ function init() {
       const now = new Date().toISOString();
       targetSet = {
         id: generateId('set'),
-        title: document.getElementById('import-new-title').value.trim() || `Imported Set (${toAdd.length})`,
-        description: 'Imported via Yodla Bulk Importer',
+        title:
+          document.getElementById('import-new-title').value.trim() ||
+          t('Imported Set ({n})', { n: toAdd.length }),
+        description: t('Imported via Yodla Bulk Importer'),
+        langA: activeLangs().a,
+        langB: activeLangs().b,
         createdAt: now,
         updatedAt: now,
         cards: [],
@@ -738,7 +848,12 @@ function init() {
 
     document.getElementById('import-textarea').value = '';
     state.importPreview = null;
-    showToast(`Imported ${cardCountLabel(toAdd.length)} into "${targetSet.title}"`);
+    showToast(
+      t('Imported {n} into "{title}"', {
+        n: cardCountLabel(toAdd.length),
+        title: targetSet.title,
+      })
+    );
     navigate('set', targetSet.id);
   });
 
@@ -751,15 +866,15 @@ function init() {
   const copyText = async (text, label) => {
     try {
       await navigator.clipboard.writeText(text);
-      showToast(`Copied ${label}`);
+      showToast(t('Copied {label}', { label: label }));
     } catch {
-      showToast('Copy failed — use Download instead');
+      showToast(t('Copy failed — use Download instead'));
     }
   };
 
   document.getElementById('btn-copy-quizlet').addEventListener('click', () => {
     const s = getExportSet();
-    if (s) copyText(exportToQuizletTab(s.cards), 'Quizlet format');
+    if (s) copyText(exportToQuizletTab(s.cards), t('Quizlet format'));
   });
   document.getElementById('btn-dl-quizlet').addEventListener('click', () => {
     const s = getExportSet();
@@ -777,7 +892,26 @@ function init() {
     triggerDownload(serializeBackup(state.store), `yodla_backup.json`, 'application/json');
   });
 
+  // Set detail: language pair selector
+  document.getElementById('set-lang-select').addEventListener('change', (e) => {
+    const s = getActiveSet();
+    if (!s) return;
+    const [a, b] = e.target.value.split(':');
+    s.langA = a;
+    s.langB = b;
+    s.updatedAt = new Date().toISOString();
+    persist();
+    syncDirectionPills();
+    renderSetDetail();
+  });
+
   // Settings events
+  document.getElementById('setting-language').addEventListener('change', (e) => {
+    state.store.settings.language = e.target.value;
+    persist();
+    applyLanguage();
+    navigate(state.currentView, state.activeSetId);
+  });
   document.getElementById('setting-theme').addEventListener('change', (e) => {
     state.store.settings.theme = e.target.value;
     applyTheme(e.target.value);
@@ -796,11 +930,14 @@ function init() {
     persist();
   });
   document.getElementById('btn-test-ko-voice').addEventListener('click', () => {
-    speakKorean('안녕하세요, 반갑습니다!', state.store.settings.slowTTS ? 0.75 : 1.0);
+    const lang = activeLangs().a;
+    const sample =
+      lang === 'en' ? 'Hello, nice to meet you!' : lang === 'uz' ? 'Salom, yaxshimisiz!' : '안녕하세요, 반갑습니다!';
+    speak(sample, lang, state.store.settings.slowTTS ? 0.75 : 1.0);
   });
   document.getElementById('btn-backup-download').addEventListener('click', () => {
     triggerDownload(serializeBackup(state.store), `yodla_backup.json`, 'application/json');
-    showToast('Backup downloaded');
+    showToast(t('Backup downloaded'));
   });
   document.getElementById('input-backup-file').addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
@@ -816,9 +953,9 @@ function init() {
       applyTheme(state.store.settings.theme);
       persist();
       renderSettings();
-      showToast(`Restored ${state.store.sets.length} sets from backup`);
+      showToast(t('Restored {n} sets from backup', { n: state.store.sets.length }));
     } catch {
-      showToast('Failed to read backup file');
+      showToast(t('Failed to read backup file'));
     } finally {
       e.target.value = '';
     }

@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Yodla — Fast, offline-first Korean ↔ Uzbek flashcard, SM-2 spaced repetition, Learn, and Quiz PWA." />
+  <meta name="description" content="Yodla — Fast, offline-first flashcard, SM-2 spaced repetition, Learn and Quiz PWA." />
   <meta name="theme-color" content="#4f46e5" />
-  <title>Yodla — Korean ↔ Uzbek Flashcards</title>
+  <title>Yodla — Flashcards &amp; Quiz</title>
 
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
@@ -58,7 +58,7 @@
         <div class="home-hero">
           <div>
             <h1 id="home-heading" class="page-title">Your Sets</h1>
-            <p class="page-subtitle">Korean ↔ Uzbek flashcards, SM-2 review, adaptive Learn &amp; quizzes — 100% offline.</p>
+            <p class="page-subtitle">Flashcards, SM-2 review, adaptive Learn &amp; quizzes — 100% offline.</p>
           </div>
           <div class="home-hero-actions">
             <button type="button" class="btn btn-primary" id="btn-new-set">+ New Set</button>
@@ -86,7 +86,7 @@
         <div id="set-list" class="set-grid" aria-live="polite"></div>
         <div id="empty-library" class="empty-state hidden">
           <h2>No sets found</h2>
-          <p>Create your first Korean–Uzbek vocabulary set or paste hundreds of words with Bulk Import.</p>
+          <p>Create your first vocabulary set or paste hundreds of words with Bulk Import.</p>
           <div class="empty-actions">
             <button type="button" class="btn btn-primary" id="btn-empty-new">+ Create Set</button>
             <button type="button" class="btn btn-secondary" id="btn-empty-import">Open Bulk Importer</button>
@@ -123,6 +123,10 @@
             />
           </div>
           <div class="set-stats-row" id="set-stats-row"></div>
+          <label class="set-lang-row">
+            <span class="small muted" data-i18n="Languages">Languages</span>
+            <select id="set-lang-select" class="select select-sm" aria-label="Languages"></select>
+          </label>
         </div>
 
         <!-- Study Mode Launchers -->
@@ -146,7 +150,7 @@
 
         <!-- Quick Filters -->
         <div class="toolbar">
-          <h2 class="section-title">Cards (<span id="set-card-count">0</span>)</h2>
+          <h2 class="section-title"><span data-i18n="Cards">Cards</span> (<span id="set-card-count">0</span>)</h2>
           <div class="toolbar-right">
             <label class="toggle-chip">
               <input type="checkbox" id="editor-starred-only" />
@@ -273,8 +277,8 @@
                 <thead>
                   <tr>
                     <th>#</th>
-                    <th>Korean (KO)</th>
-                    <th>Uzbek (UZ)</th>
+                    <th id="import-th-a">Korean (KO)</th>
+                    <th id="import-th-b">Uzbek (UZ)</th>
                     <th>Status</th>
                     <th></th>
                   </tr>
@@ -349,7 +353,7 @@
           </label>
           <label class="toggle-chip">
             <input type="checkbox" id="fc-due-only" />
-            <span>Due (<span id="fc-due-count">0</span>)</span>
+            <span><span data-i18n="Due">Due</span> (<span id="fc-due-count">0</span>)</span>
           </label>
         </div>
 
@@ -494,7 +498,7 @@
           <h2>Configure your test</h2>
           <div class="test-config-grid">
             <label class="field">
-              <span class="field-label">Question count (max <span id="test-max-count">0</span>)</span>
+              <span class="field-label"><span data-i18n="Question count (max">Question count (max</span> <span id="test-max-count">0</span>)</span>
               <input type="number" id="test-count-input" class="input" min="1" value="10" />
             </label>
             <div class="field">
@@ -550,6 +554,17 @@
 
           <div class="setting-row">
             <div>
+              <div class="setting-label">Interface language</div>
+            </div>
+            <select id="setting-language" class="select select-sm">
+              <option value="auto">Auto (browser)</option>
+              <option value="en">English</option>
+              <option value="uz">O‘zbekcha</option>
+            </select>
+          </div>
+
+          <div class="setting-row">
+            <div>
               <div class="setting-label">Theme</div>
               <div class="small muted">Match device or pick manually</div>
             </div>
@@ -570,7 +585,7 @@
 
           <div class="setting-row">
             <div>
-              <div class="setting-label">Auto-play Korean Audio</div>
+              <div class="setting-label">Auto-play audio</div>
               <div class="small muted">Speak card automatically when flipping in Flashcards</div>
             </div>
             <input type="checkbox" id="setting-autoplay-tts" class="switch" />
@@ -579,7 +594,7 @@
           <div class="setting-row">
             <div>
               <div class="setting-label">Slow Shadowing (0.75×)</div>
-              <div class="small muted">Default playback speed for Korean pronunciation</div>
+              <div class="small muted">Default playback speed for pronunciation</div>
             </div>
             <input type="checkbox" id="setting-slow-tts" class="switch" />
           </div>

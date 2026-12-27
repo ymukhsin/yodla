@@ -1,6 +1,6 @@
-# Yodla — Korean ↔ Uzbek Flashcard & Quiz PWA
+# Yodla — Flashcard & Quiz PWA (Korean ↔ Uzbek, English ↔ Uzbek)
 
-**Yodla** is a fast, zero-cost, offline-first Quizlet-style vocabulary trainer built specifically for **Korean ↔ Uzbek** and **Uzbek ↔ Korean** memorization.
+**Yodla** is a fast, zero-cost, offline-first Quizlet-style vocabulary trainer built for **Korean ↔ Uzbek** and **English ↔ Uzbek** memorization. Every set carries its own language pair (`langA` → `langB`), so one library can mix Korean, Uzbek and English decks.
 
 No frameworks, no build step, no backend, no API keys — pure HTML5, CSS3, and modular ES6 JavaScript hosted free on **Cloudflare Pages**.
 
@@ -14,7 +14,9 @@ No frameworks, no build step, no backend, no API keys — pure HTML5, CSS3, and 
 6. **Text-to-Speech (TTS)**: Uses Web Speech API `speechSynthesis` to detect the best `ko-KR` voice (with `0.75×` slow shadowing toggle and optional auto-play). Only shows Uzbek audio buttons if the browser/OS actually exposes an `uz` / `uz-UZ` voice.
 7. **Set CRUD**: Create, edit, search, star, delete (with Undo toast), and auto-seeded starter set (`TOPIK Core Starter`, 12 common pairs) on first launch.
 8. **Flagship Bulk Import / Export**: Fast preview for 500+ words (capped DOM preview + "Show all"), duplicate detection, HTML tag & numbering stripping, **Swap KO ↔ UZ**, inline edit/delete, and exports for Quizlet (`Tab` + New line), CSV, and full JSON backup.
-9. **Offline-First PWA**: Installable with `manifest.webmanifest` and cache-first `sw.js`.
+9. **Offline-First PWA**: Installable with `manifest.webmanifest` (PNG 192/512 + maskable + apple-touch-icon) and cache-first `sw.js`.
+10. **Bilingual UI (English / O‘zbekcha)**: `js/i18n.js` — keys are the English source strings, static HTML is translated in place, dynamic strings go through `t(key, vars)`. Language follows the browser (`uz-*` → Uzbek) unless picked manually in Settings.
+11. **Per-set language pair**: pick `KO → UZ`, `UZ → KO`, `EN → UZ`, `UZ → EN`, `KO → EN` or `EN → KO` in the set header; direction pills, language badges, typed-answer hints and TTS voices follow it.
 
 ## Architecture
 
@@ -27,6 +29,7 @@ _headers              Cloudflare Pages security headers & CSP
 icons/icon.svg        App icon
 js/
   app.js              View router, set library, editor, importer UI, settings
+  i18n.js             English → Uzbek dictionary, t(), static DOM translation
   storage.js          Safe localStorage wrapper, CRUD, JSON backup/restore
   srs.js              SM-2 algorithm & due-date helpers
   grading.js          Smart Grading (Uzbek apostrophes, synonyms, Levenshtein)
