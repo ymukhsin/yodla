@@ -958,7 +958,7 @@ export function createTestController({ getActiveSet, getSettings, onToast }) {
       <div class="card" style="margin-top:0.9rem;">
         <h3 class="section-title" style="margin-bottom:0.75rem;">Answer Review</h3>
         <div class="table-wrap">
-          <table class="preview-table">
+          <table class="preview-table review-table">
             <thead>
               <tr>
                 <th>Type</th>
@@ -973,11 +973,11 @@ export function createTestController({ getActiveSet, getSettings, onToast }) {
                 .map(
                   (r) => `
                 <tr>
-                  <td><span class="badge">${r.type}</span></td>
-                  <td>${esc(r.prompt)}</td>
-                  <td>${esc(r.userAnswer)}</td>
-                  <td>${esc(r.expected)}</td>
-                  <td>
+                  <td data-label="Type"><span class="badge">${r.type}</span></td>
+                  <td data-label="Prompt">${esc(r.prompt)}</td>
+                  <td data-label="Your Answer">${esc(r.userAnswer)}</td>
+                  <td data-label="Correct Answer">${esc(r.expected)}</td>
+                  <td data-label="Result">
                     <span class="badge ${r.status === 'exact' ? 'badge-emerald' : r.status === 'almost' ? 'badge-amber' : 'badge-rose'}">
                       ${r.status === 'exact' ? '✓ Correct' : r.status === 'almost' ? '~ Almost' : '✗ Wrong'}
                     </span>

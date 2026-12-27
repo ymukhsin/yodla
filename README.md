@@ -51,6 +51,10 @@ Yodla auto-detects or lets you choose any of these delimiters:
 
 HTML tags (`<b>`, `<i>`, `<br>`) and leading textbook numbering (`1.`, `2)`, `- `) are cleaned automatically.
 
+## Before Every Deploy (important)
+
+`sw.js` is **cache-first**, so returning visitors keep whatever is in their cache until the cache name changes. Whenever you edit any cached file (HTML, CSS, JS, icons), bump `CACHE_VERSION` in `sw.js` (e.g. `yodla-v1.0.1` → `yodla-v1.0.2`). If you forget, the new deploy is invisible to existing users.
+
 ## Deploy to Cloudflare Pages ($0/mo)
 
 1. Push this repository to GitHub or GitLab.

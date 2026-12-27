@@ -30,6 +30,9 @@ import {
 
 const PREVIEW_CAP = 50;
 
+/** "1 card" / "2 cards" */
+const cardCountLabel = (n) => `${n} card${n === 1 ? '' : 's'}`;
+
 const state = {
   store: loadStore(),
   currentView: 'home',
@@ -190,7 +193,7 @@ function renderHome() {
           <h2 class="set-card-title">${esc(s.title)}</h2>
           ${s.description ? `<p class="set-card-desc">${esc(s.description)}</p>` : ''}
           <div class="badge-row">
-            <span class="badge">${total} cards</span>
+            <span class="badge">${cardCountLabel(total)}</span>
             ${due > 0 ? `<span class="badge badge-amber">${due} due</span>` : '<span class="badge badge-emerald">All caught up</span>'}
             ${starred > 0 ? `<span class="badge badge-primary">★ ${starred}</span>` : ''}
             <span class="badge">${mastery}% mastery</span>
@@ -225,7 +228,7 @@ function renderSetDetail() {
   const mastery = calculateMasteryPercent(activeSet.cards);
 
   document.getElementById('set-stats-row').innerHTML = `
-    <span class="badge">${activeSet.cards.length} cards</span>
+    <span class="badge">${cardCountLabel(activeSet.cards.length)}</span>
     <span class="badge ${due > 0 ? 'badge-amber' : 'badge-emerald'}">${due} due today</span>
     <span class="badge badge-primary">★ ${starred} starred</span>
     <span class="badge">${mastery}% mastered</span>
@@ -366,9 +369,9 @@ function renderImportPreviewTable() {
   const willImport = res.cards.filter((c) => !(skipDupes && c.isDuplicate)).length;
 
   document.getElementById('import-summary-text').textContent =
-    `Detected: ${res.detectedDelimiter} · Parsed: ${res.cards.length} cards · Duplicates: ${res.duplicateCount} · Skipped lines: ${res.skipped.length} · Ready to import: ${willImport}`;
+    `Detected: ${res.detectedDelimiter} · Parsed: ${cardCountLabel(res.cards.length)} · Duplicates: ${res.duplicateCount} · Skipped lines: ${res.skipped.length} · Ready to import: ${willImport}`;
 
-  document.getElementById('btn-commit-import').textContent = `Import ${willImport} Cards`;
+  document.getElementById('btn-commit-import').textContent = `Import ${cardCountLabel(willImport)}`;
   document.getElementById('btn-commit-import').disabled = willImport === 0;
 
   const skippedBox = document.getElementById('import-skipped-box');
@@ -735,7 +738,7 @@ function init() {
 
     document.getElementById('import-textarea').value = '';
     state.importPreview = null;
-    showToast(`Imported ${toAdd.length} cards into "${targetSet.title}"`);
+    showToast(`Imported ${cardCountLabel(toAdd.length)} into "${targetSet.title}"`);
     navigate('set', targetSet.id);
   });
 

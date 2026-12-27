@@ -1292,6 +1292,38 @@ html, body {
   .fc-nav-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .typed-form { flex-direction: column; }
   .match-row { grid-template-columns: 1fr; }
+
+  /* Answer review: stack each row as a mini-card so 5 columns never scroll sideways */
+  .review-table thead { display: none; }
+  .review-table,
+  .review-table tbody,
+  .review-table tr,
+  .review-table td { display: block; width: 100%; }
+  .review-table tr {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    padding: 0.5rem 0.7rem;
+    margin-bottom: 0.5rem;
+  }
+  .review-table td {
+    border: 0;
+    padding: 0.15rem 0;
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    font-size: 0.86rem;
+    overflow-wrap: anywhere;
+  }
+  .review-table td::before {
+    content: attr(data-label);
+    flex: 0 0 6.6rem;
+    font-size: 0.66rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
 }
 
 /* Reduced Motion */

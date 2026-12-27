@@ -318,6 +318,18 @@ export function parseBulkInput(rawText, options = {}) {
   const skipped = [];
   let duplicateCount = 0;
 
+  const pushCard = (ko, uz, lineNum, raw) => {
+    const key = `${normalizeText(ko)}|${normalizeText(uz)}`;
+    const isDuplicate = existingKeys.has(key) || seenKeys.has(key);
+    if (isDuplicate) duplicateCount += 1;
+    seenKeys.add(key);
+    cards.push({ ko, uz, isDuplicate, lineNum, raw });
+  };
+
+  // Auto mode only: separators tried per line when the detected one fails,
+  // so mixed pastes (e.g. Excel tabs + typed dashes) don't lose rows.
+  const FALLBACK_DELIMITERS = ['tab', 'dash', 'colon', 'multi-space', 'comma'];
+
   if (effectiveDelimiter === 'smart-space') {
     // Parse each row separately if multi-line smart-space, or as one stream
     const lineGroups = rawRows.length > 0 ? rawRows : [htmlCleaned];
@@ -326,20 +338,12 @@ export function parseBulkInput(rawText, options = {}) {
       if (!prepped) return;
       const { pairs, skipped: streamSkipped } = parseSmartSpaceStream(prepped);
       for (const pair of pairs) {
-        let ko = swapColumns ? pair.uz : pair.ko;
-        let uz = swapColumns ? pair.ko : pair.uz;
-        const key = `${normalizeText(ko)}|${normalizeText(uz)}`;
-        const isDuplicate = existingKeys.has(key) || seenKeys.has(key);
-        if (isDuplicate) duplicateCount += 1;
-        seenKeys.add(key);
-
-        cards.push({
-          ko,
-          uz,
-          isDuplicate,
-          lineNum: lineIdx + 1,
-          raw: pair.raw,
-        });
+        pushCard(
+          swapColumns ? pair.uz : pair.ko,
+          swapColumns ? pair.ko : pair.uz,
+          lineIdx + 1,
+          pair.raw
+        );
       }
       for (const s of streamSkipped) {
         skipped.push({ ...s, lineNum: lineIdx + 1 });
@@ -350,12 +354,33 @@ export function parseBulkInput(rawText, options = {}) {
       const prepped = stripNumbering ? stripLeadingNumbering(rawLine) : rawLine.trim();
       if (!prepped) return;
 
-      const split = splitLine(prepped, effectiveDelimiter, customDelimiter);
+      let split = splitLine(prepped, effectiveDelimiter, customDelimiter);
+
+      if (!split && delimiter === 'auto') {
+        // 1) try any other known separator on this line
+        const altDelimiter = FALLBACK_DELIMITERS.filter((d) => d !== effectiveDelimiter);
+        for (const d of altDelimiter) {
+          split = splitLine(prepped, d, customDelimiter);
+          if (split) break;
+        }
+
+        // 2) last resort: exactly two tokens that switch script (e.g. "강아지 kuchuk")
+        if (!split) {
+          const tokens = prepped.split(/\s+/);
+          if (tokens.length === 2 && containsHangul(tokens[0]) !== containsHangul(tokens[1])) {
+            split = [tokens[0], tokens[1]];
+          }
+        }
+      }
+
       if (!split) {
         skipped.push({
           lineNum: idx + 1,
           raw: rawLine,
-          reason: `Could not split using "${effectiveDelimiter}".`,
+          reason:
+            delimiter === 'auto'
+              ? 'Could not split this line with the detected separator or any fallback.'
+              : `Could not split using "${effectiveDelimiter}".`,
         });
         return;
       }
@@ -378,18 +403,7 @@ export function parseBulkInput(rawText, options = {}) {
         return;
       }
 
-      const key = `${normalizeText(ko)}|${normalizeText(uz)}`;
-      const isDuplicate = existingKeys.has(key) || seenKeys.has(key);
-      if (isDuplicate) duplicateCount += 1;
-      seenKeys.add(key);
-
-      cards.push({
-        ko,
-        uz,
-        isDuplicate,
-        lineNum: idx + 1,
-        raw: rawLine,
-      });
+      pushCard(ko, uz, idx + 1, rawLine);
     });
   }
 

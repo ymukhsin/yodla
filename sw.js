@@ -3,13 +3,17 @@
  * Bump CACHE_VERSION whenever static assets change.
  */
 
-const CACHE_VERSION = 'yodla-v1.0.0';
+const CACHE_VERSION = 'yodla-v1.0.1';
 const APP_SHELL = [
   './',
   './index.html',
   './style.css',
   './manifest.webmanifest',
   './icons/icon.svg',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/icon-maskable-512.png',
+  './icons/apple-touch-icon.png',
   './js/app.js',
   './js/storage.js',
   './js/srs.js',
