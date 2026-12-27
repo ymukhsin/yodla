@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Yodla — Fast, offline-first Korean ↔ Uzbek flashcard, SM-2 spaced repetition, Learn, and Quiz PWA." />
+  <meta name="theme-color" content="#4f46e5" />
+  <title>Yodla — Korean ↔ Uzbek Flashcards</title>
+
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
+  <link rel="apple-touch-icon" href="icons/icon.svg" />
+
+  <!-- Optional Google Fonts with crisp system fallbacks (offline-safe) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top App Header -->
+    <header class="app-header">
+      <div class="header-inner">
+        <button type="button" class="brand" id="nav-home-brand" aria-label="Go to Yodla Home">
+          <img src="icons/icon.svg" alt="" class="brand-logo" width="32" height="32" />
+          <span class="brand-text">Yodla</span>
+        </button>
+
+        <nav class="header-actions" aria-label="Primary navigation">
+          <button type="button" class="btn btn-ghost btn-sm" id="nav-import-btn" title="Bulk Import / Export">
+            <span aria-hidden="true">⇄</span>
+            <span class="hide-xs">Import</span>
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm" id="nav-settings-btn" title="Settings & Backup">
+            <span aria-hidden="true">⚙</span>
+            <span class="hide-xs">Settings</span>
+          </button>
+          <button type="button" class="btn btn-icon" id="theme-toggle-btn" aria-label="Toggle dark or light theme" title="Toggle theme">
+            <span id="theme-toggle-icon" aria-hidden="true">◐</span>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- Quota / Storage Warning Banner -->
+    <div id="storage-warning" class="banner banner-warning hidden" role="alert"></div>
+
+    <!-- Main Content Views -->
+    <main id="main-content" class="main-content" tabindex="-1">
+
+      <!-- VIEW 1: Home / Set Library -->
+      <section id="view-home" class="view" aria-labelledby="home-heading">
+        <div class="home-hero">
+          <div>
+            <h1 id="home-heading" class="page-title">Your Sets</h1>
+            <p class="page-subtitle">Korean ↔ Uzbek flashcards, SM-2 review, adaptive Learn &amp; quizzes — 100% offline.</p>
+          </div>
+          <div class="home-hero-actions">
+            <button type="button" class="btn btn-primary" id="btn-new-set">+ New Set</button>
+            <button type="button" class="btn btn-secondary" id="btn-home-import">Bulk Import</button>
+          </div>
+        </div>
+
+        <div class="toolbar home-toolbar">
+          <div class="search-wrap">
+            <input
+              type="search"
+              id="set-search-input"
+              class="input"
+              placeholder="Search sets or vocabulary…"
+              aria-label="Search sets or vocabulary"
+            />
+          </div>
+          <div class="direction-group" role="group" aria-label="Study direction">
+            <button type="button" class="dir-pill" data-dir="ko-uz">KO → UZ</button>
+            <button type="button" class="dir-pill" data-dir="uz-ko">UZ → KO</button>
+            <button type="button" class="dir-pill" data-dir="mixed">Mixed</button>
+          </div>
+        </div>
+
+        <div id="set-list" class="set-grid" aria-live="polite"></div>
+        <div id="empty-library" class="empty-state hidden">
+          <h2>No sets found</h2>
+          <p>Create your first Korean–Uzbek vocabulary set or paste hundreds of words with Bulk Import.</p>
+          <div class="empty-actions">
+            <button type="button" class="btn btn-primary" id="btn-empty-new">+ Create Set</button>
+            <button type="button" class="btn btn-secondary" id="btn-empty-import">Open Bulk Importer</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: Set Detail / Editor -->
+      <section id="view-set" class="view hidden" aria-labelledby="set-view-title">
+        <div class="view-topbar">
+          <button type="button" class="btn btn-ghost btn-sm" data-nav="home">← Back</button>
+          <div class="topbar-right">
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-set-import">Bulk Import</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-set-export">Export</button>
+            <button type="button" class="btn btn-ghost btn-sm text-danger" id="btn-set-delete">Delete</button>
+          </div>
+        </div>
+
+        <div class="set-header-card card">
+          <div class="set-meta-edit">
+            <input
+              type="text"
+              id="set-title-input"
+              class="set-title-input"
+              placeholder="Set title (e.g. TOPIK I Chapter 3)"
+              aria-label="Set title"
+            />
+            <input
+              type="text"
+              id="set-desc-input"
+              class="set-desc-input"
+              placeholder="Optional description…"
+              aria-label="Set description"
+            />
+          </div>
+          <div class="set-stats-row" id="set-stats-row"></div>
+        </div>
+
+        <!-- Study Mode Launchers -->
+        <div class="study-launch-grid">
+          <button type="button" class="mode-card" id="launch-flashcards">
+            <span class="mode-icon" aria-hidden="true">🗂</span>
+            <span class="mode-title">Flashcards</span>
+            <span class="mode-desc">3D flip, SM-2 &amp; audio</span>
+          </button>
+          <button type="button" class="mode-card" id="launch-learn">
+            <span class="mode-icon" aria-hidden="true">🎯</span>
+            <span class="mode-title">Learn</span>
+            <span class="mode-desc">Adaptive MCQ + typed</span>
+          </button>
+          <button type="button" class="mode-card" id="launch-test">
+            <span class="mode-icon" aria-hidden="true">📝</span>
+            <span class="mode-title">Test</span>
+            <span class="mode-desc">Mixed quiz &amp; review</span>
+          </button>
+        </div>
+
+        <!-- Quick Filters -->
+        <div class="toolbar">
+          <h2 class="section-title">Cards (<span id="set-card-count">0</span>)</h2>
+          <div class="toolbar-right">
+            <label class="toggle-chip">
+              <input type="checkbox" id="editor-starred-only" />
+              <span>★ Starred only</span>
+            </label>
+            <div class="direction-group" role="group" aria-label="Study direction">
+              <button type="button" class="dir-pill" data-dir="ko-uz">KO → UZ</button>
+              <button type="button" class="dir-pill" data-dir="uz-ko">UZ → KO</button>
+              <button type="button" class="dir-pill" data-dir="mixed">Mixed</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Add Single Card Inline -->
+        <form id="add-card-form" class="card add-card-form">
+          <div class="add-card-fields">
+            <input type="text" id="new-card-ko" class="input hangul" placeholder="한국어 (Korean)" required />
+            <input type="text" id="new-card-uz" class="input" placeholder="O'zbekcha (Uzbek)" required />
+          </div>
+          <button type="submit" class="btn btn-primary">+ Add Card</button>
+        </form>
+
+        <div id="card-editor-list" class="card-list"></div>
+      </section>
+
+      <!-- VIEW 3: Flagship Smart Bulk Import / Export -->
+      <section id="view-import" class="view hidden" aria-labelledby="import-heading">
+        <div class="view-topbar">
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-import-back">← Back</button>
+          <div class="tab-group" role="tablist">
+            <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-import-tab="import">Bulk Import</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-import-tab="export">Export</button>
+          </div>
+        </div>
+
+        <h1 id="import-heading" class="page-title">Smart Bulk Import / Export</h1>
+
+        <!-- Import Panel -->
+        <div id="panel-import" class="import-panel">
+          <div class="card">
+            <label for="import-target-select" class="field-label">Import into</label>
+            <div class="import-target-row">
+              <select id="import-target-select" class="select"></select>
+              <input
+                type="text"
+                id="import-new-title"
+                class="input"
+                placeholder="New set title (e.g. TOPIK Vocabulary)"
+              />
+            </div>
+
+            <div class="import-options-grid">
+              <label class="field">
+                <span class="field-label">Term / Definition separator</span>
+                <select id="import-delimiter" class="select">
+                  <option value="auto">Auto-detect (recommended)</option>
+                  <option value="tab">Tab (\t — Excel / Sheets / Quizlet)</option>
+                  <option value="dash">Dash ( - , — , – )</option>
+                  <option value="comma">Comma ( , )</option>
+                  <option value="colon">Colon / Equals ( : or = )</option>
+                  <option value="multi-space">Multiple spaces (2+)</option>
+                  <option value="smart-space">Smart Space (Korean ↔ Uzbek script switch)</option>
+                  <option value="custom">Custom separator…</option>
+                </select>
+              </label>
+
+              <label class="field" id="custom-delim-wrap" style="display:none;">
+                <span class="field-label">Custom separator</span>
+                <input type="text" id="import-custom-delimiter" class="input" placeholder="e.g. :: or |" />
+              </label>
+
+              <label class="field">
+                <span class="field-label">Row separator</span>
+                <select id="import-row-sep" class="select">
+                  <option value="auto">Auto</option>
+                  <option value="newline">New line</option>
+                  <option value="semicolon">Semicolon ( ; )</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="import-checks-row">
+              <label class="checkbox-label">
+                <input type="checkbox" id="import-strip-num" checked />
+                <span>Strip leading numbers (1., 2), -)</span>
+              </label>
+              <label class="checkbox-label">
+                <input type="checkbox" id="import-skip-dupes" checked />
+                <span>Skip duplicates</span>
+              </label>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-swap-columns">⇄ Swap KO ↔ UZ</button>
+            </div>
+
+            <label for="import-textarea" class="field-label">Paste your word list (supports 500+ words, HTML tags auto-stripped)</label>
+            <textarea
+              id="import-textarea"
+              class="textarea"
+              rows="7"
+              placeholder="Examples:&#10;사과	olma&#10;행복하다 - baxtli bo'lmoq&#10;학교, maktab&#10;Or continuous space stream:&#10;사과 olma 행복하다 baxtli bo'lmoq 학교 maktab"
+            ></textarea>
+
+            <div class="import-sample-bar">
+              <span class="muted small">Quick fill:</span>
+              <button type="button" class="link-btn" data-sample="tab">Tab</button>
+              <button type="button" class="link-btn" data-sample="dash-html">Dash + HTML</button>
+              <button type="button" class="link-btn" data-sample="smart-space">Space stream (KO↔UZ)</button>
+            </div>
+          </div>
+
+          <!-- Live Preview Summary -->
+          <div id="import-preview-card" class="card hidden">
+            <div class="preview-header">
+              <div>
+                <h2 class="section-title">Live Preview</h2>
+                <p id="import-summary-text" class="small muted"></p>
+              </div>
+              <button type="button" class="btn btn-primary" id="btn-commit-import">Import Cards</button>
+            </div>
+
+            <div id="import-skipped-box" class="skipped-box hidden"></div>
+
+            <div class="table-wrap">
+              <table class="preview-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Korean (KO)</th>
+                    <th>Uzbek (UZ)</th>
+                    <th>Status</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="import-preview-tbody"></tbody>
+              </table>
+            </div>
+
+            <div class="preview-footer">
+              <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-show-all-preview">Show all rows</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Export Panel -->
+        <div id="panel-export" class="hidden">
+          <div class="card">
+            <label for="export-set-select" class="field-label">Select set to export</label>
+            <select id="export-set-select" class="select"></select>
+
+            <div class="export-grid">
+              <div class="export-box">
+                <h3>Quizlet Format (Tab + New line)</h3>
+                <p class="small muted">Paste directly into Quizlet's Import box.</p>
+                <div class="btn-row">
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-copy-quizlet">Copy</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-dl-quizlet">Download .txt</button>
+                </div>
+              </div>
+              <div class="export-box">
+                <h3>Spreadsheet CSV</h3>
+                <p class="small muted">Opens cleanly in Excel &amp; Google Sheets.</p>
+                <div class="btn-row">
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-copy-csv">Copy</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-dl-csv">Download .csv</button>
+                </div>
+              </div>
+              <div class="export-box">
+                <h3>Full JSON Backup</h3>
+                <p class="small muted">All sets, stars, settings &amp; SM-2 progress.</p>
+                <div class="btn-row">
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-export-json-tab">Download Backup .json</button>
+                </div>
+              </div>
+            </div>
+
+            <label for="export-preview-text" class="field-label">Preview (Quizlet Tab format)</label>
+            <textarea id="export-preview-text" class="textarea" rows="6" readonly></textarea>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: Flashcards (with SM-2) -->
+      <section id="view-flashcards" class="view hidden" aria-label="Flashcards study mode">
+        <div class="view-topbar">
+          <button type="button" class="btn btn-ghost btn-sm" data-nav="set">← Set</button>
+          <span id="fc-progress-label" class="progress-label">0 / 0</span>
+          <div class="topbar-right">
+            <button type="button" class="btn btn-ghost btn-sm" id="fc-shuffle-btn" title="Shuffle deck">Shuffle</button>
+          </div>
+        </div>
+
+        <div class="study-controls-bar">
+          <div class="direction-group" role="group" aria-label="Study direction">
+            <button type="button" class="dir-pill" data-dir="ko-uz">KO → UZ</button>
+            <button type="button" class="dir-pill" data-dir="uz-ko">UZ → KO</button>
+            <button type="button" class="dir-pill" data-dir="mixed">Mixed</button>
+          </div>
+          <label class="toggle-chip">
+            <input type="checkbox" id="fc-starred-only" />
+            <span>★ Starred</span>
+          </label>
+          <label class="toggle-chip">
+            <input type="checkbox" id="fc-due-only" />
+            <span>Due (<span id="fc-due-count">0</span>)</span>
+          </label>
+        </div>
+
+        <div class="progress-track">
+          <div id="fc-progress-fill" class="progress-fill"></div>
+        </div>
+
+        <div id="fc-stage" class="fc-stage">
+          <div class="flashcard-scene" id="flashcard-scene">
+            <div class="flashcard" id="flashcard" role="button" tabindex="0" aria-label="Flashcard — press Space or click to flip">
+              <div class="flashcard-face flashcard-front">
+                <div class="card-face-top">
+                  <span id="fc-front-lang" class="lang-badge">KO</span>
+                  <div class="card-face-actions">
+                    <button type="button" class="icon-pill" id="fc-front-audio" title="Play audio">🔊</button>
+                    <button type="button" class="icon-pill" id="fc-front-audio-slow" title="Play slow (0.75x)">0.75x</button>
+                    <button type="button" class="icon-pill star-btn" id="fc-star-btn" aria-label="Star card (S)" title="Star (S)">☆</button>
+                  </div>
+                </div>
+                <div id="fc-front-text" class="card-main-text"></div>
+                <span class="tap-hint">Tap or press Space to flip</span>
+              </div>
+              <div class="flashcard-face flashcard-back">
+                <div class="card-face-top">
+                  <span id="fc-back-lang" class="lang-badge">UZ</span>
+                  <div class="card-face-actions">
+                    <button type="button" class="icon-pill" id="fc-back-audio" title="Play audio">🔊</button>
+                    <button type="button" class="icon-pill" id="fc-back-audio-slow" title="Play slow (0.75x)">0.75x</button>
+                    <button type="button" class="icon-pill star-btn" id="fc-star-btn-back" aria-label="Star card (S)" title="Star (S)">☆</button>
+                  </div>
+                </div>
+                <div id="fc-back-text" class="card-main-text"></div>
+                <span id="fc-srs-meta" class="tap-hint"></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Navigation & Deck Sorting -->
+          <div class="fc-nav-row">
+            <button type="button" class="btn btn-secondary" id="fc-prev-btn" aria-label="Previous card">← Prev</button>
+            <button type="button" class="btn btn-soft-amber" id="fc-still-learning-btn">Still learning</button>
+            <button type="button" class="btn btn-soft-emerald" id="fc-got-it-btn">Got it</button>
+            <button type="button" class="btn btn-secondary" id="fc-next-btn" aria-label="Next card">Next →</button>
+          </div>
+
+          <!-- SM-2 Rating Bar -->
+          <div class="srs-bar" aria-label="SM-2 Spaced Repetition rating">
+            <button type="button" class="srs-btn srs-again" data-srs-q="1">
+              <span>Again</span>
+              <small id="srs-prev-1">1d</small>
+            </button>
+            <button type="button" class="srs-btn srs-hard" data-srs-q="3">
+              <span>Hard</span>
+              <small id="srs-prev-3">1d</small>
+            </button>
+            <button type="button" class="srs-btn srs-good" data-srs-q="4">
+              <span>Good</span>
+              <small id="srs-prev-4">1d</small>
+            </button>
+            <button type="button" class="srs-btn srs-easy" data-srs-q="5">
+              <span>Easy</span>
+              <small id="srs-prev-5">4d</small>
+            </button>
+          </div>
+          <p class="small muted text-center kbd-hints">Shortcuts: Space flip · ←/→ move · S star · 1–4 SM-2</p>
+        </div>
+
+        <div id="fc-complete" class="card empty-state hidden"></div>
+      </section>
+
+      <!-- VIEW 5: Learn (Adaptive 2-stage) -->
+      <section id="view-learn" class="view hidden" aria-label="Learn adaptive study mode">
+        <div class="view-topbar">
+          <button type="button" class="btn btn-ghost btn-sm" data-nav="set">← Set</button>
+          <span id="learn-mastery-label" class="progress-label">0 / 0 mastered</span>
+          <label class="toggle-chip">
+            <input type="checkbox" id="learn-starred-only" />
+            <span>★ Starred</span>
+          </label>
+        </div>
+
+        <div class="study-controls-bar">
+          <div class="direction-group" role="group" aria-label="Study direction">
+            <button type="button" class="dir-pill" data-dir="ko-uz">KO → UZ</button>
+            <button type="button" class="dir-pill" data-dir="uz-ko">UZ → KO</button>
+            <button type="button" class="dir-pill" data-dir="mixed">Mixed</button>
+          </div>
+          <span id="learn-stage-badge" class="badge">Stage 1 · MCQ</span>
+        </div>
+
+        <div class="progress-track">
+          <div id="learn-progress-fill" class="progress-fill"></div>
+        </div>
+
+        <div id="learn-card" class="card study-card">
+          <div class="card-face-top">
+            <span id="learn-prompt-lang" class="lang-badge">KO</span>
+            <div class="card-face-actions">
+              <button type="button" class="icon-pill" id="learn-audio-btn" title="Play audio">🔊</button>
+              <button type="button" class="icon-pill star-btn" id="learn-star-btn" title="Star">☆</button>
+            </div>
+          </div>
+
+          <div id="learn-prompt-text" class="study-prompt"></div>
+
+          <!-- Stage 1: MCQ -->
+          <div id="learn-mcq-options" class="mcq-grid"></div>
+
+          <!-- Stage 2: Written -->
+          <form id="learn-typed-form" class="typed-form hidden">
+            <input
+              type="text"
+              id="learn-typed-input"
+              class="input input-lg"
+              placeholder="Type your answer…"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+            />
+            <button type="submit" class="btn btn-primary">Check</button>
+          </form>
+
+          <div id="learn-feedback" class="feedback-box hidden" aria-live="polite"></div>
+          <div class="learn-next-wrap hidden" id="learn-next-wrap">
+            <button type="button" class="btn btn-primary" id="learn-next-btn">Continue →</button>
+          </div>
+        </div>
+
+        <div id="learn-complete" class="card empty-state hidden"></div>
+      </section>
+
+      <!-- VIEW 6: Test / Practice Quiz -->
+      <section id="view-test" class="view hidden" aria-label="Test and practice quiz">
+        <div class="view-topbar">
+          <button type="button" class="btn btn-ghost btn-sm" data-nav="set">← Set</button>
+          <h1 class="view-title-sm">Practice Test</h1>
+          <span style="width:48px;"></span>
+        </div>
+
+        <!-- Config Panel -->
+        <div id="test-config" class="card">
+          <h2>Configure your test</h2>
+          <div class="test-config-grid">
+            <label class="field">
+              <span class="field-label">Question count (max <span id="test-max-count">0</span>)</span>
+              <input type="number" id="test-count-input" class="input" min="1" value="10" />
+            </label>
+            <div class="field">
+              <span class="field-label">Direction</span>
+              <div class="direction-group" role="group" aria-label="Test direction">
+                <button type="button" class="dir-pill" data-dir="ko-uz">KO → UZ</button>
+                <button type="button" class="dir-pill" data-dir="uz-ko">UZ → KO</button>
+                <button type="button" class="dir-pill" data-dir="mixed">Mixed</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="field-label" style="margin-top:1rem;">Question types</div>
+          <div class="checkbox-grid">
+            <label class="checkbox-label"><input type="checkbox" id="test-type-mcq" checked /> Multiple Choice</label>
+            <label class="checkbox-label"><input type="checkbox" id="test-type-tf" checked /> True / False</label>
+            <label class="checkbox-label"><input type="checkbox" id="test-type-match" checked /> Matching Pairs</label>
+            <label class="checkbox-label"><input type="checkbox" id="test-type-written" checked /> Written Recall</label>
+          </div>
+          <label class="checkbox-label" style="margin-top:0.75rem;">
+            <input type="checkbox" id="test-starred-only" />
+            <span>★ Starred cards only</span>
+          </label>
+
+          <div class="btn-row" style="margin-top:1.25rem;">
+            <button type="button" class="btn btn-primary" id="btn-start-test">Start Test</button>
+          </div>
+        </div>
+
+        <!-- Active Quiz -->
+        <form id="test-active" class="hidden">
+          <div id="test-questions-container"></div>
+          <div class="test-submit-bar">
+            <button type="submit" class="btn btn-primary btn-lg">Check Answers</button>
+          </div>
+        </form>
+
+        <!-- Results -->
+        <div id="test-results" class="hidden"></div>
+      </section>
+
+      <!-- VIEW 7: Settings & Backup -->
+      <section id="view-settings" class="view hidden" aria-labelledby="settings-heading">
+        <div class="view-topbar">
+          <button type="button" class="btn btn-ghost btn-sm" data-nav="home">← Home</button>
+          <span style="width:48px;"></span>
+        </div>
+
+        <h1 id="settings-heading" class="page-title">Settings &amp; Backup</h1>
+
+        <div class="card settings-card">
+          <h2>Appearance &amp; Study</h2>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">Theme</div>
+              <div class="small muted">Match device or pick manually</div>
+            </div>
+            <select id="setting-theme" class="select select-sm">
+              <option value="system">System</option>
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+            </select>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">Smart Grading</div>
+              <div class="small muted">Accept Uzbek apostrophe variants, synonyms &amp; minor typos (Hangul stays strict)</div>
+            </div>
+            <input type="checkbox" id="setting-smart-grading" class="switch" />
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">Auto-play Korean Audio</div>
+              <div class="small muted">Speak card automatically when flipping in Flashcards</div>
+            </div>
+            <input type="checkbox" id="setting-autoplay-tts" class="switch" />
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">Slow Shadowing (0.75×)</div>
+              <div class="small muted">Default playback speed for Korean pronunciation</div>
+            </div>
+            <input type="checkbox" id="setting-slow-tts" class="switch" />
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">Voice Status</div>
+              <div id="tts-status-text" class="small muted">Checking browser voices…</div>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-test-ko-voice">Test KO 🔊</button>
+          </div>
+        </div>
+
+        <div class="card settings-card">
+          <h2>Backup &amp; Restore</h2>
+          <p class="small muted" id="storage-usage-text">Storage used: 0 KB</p>
+          <div class="btn-row" style="margin-top:0.75rem;">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-backup-download">Download JSON Backup</button>
+            <label class="btn btn-secondary btn-sm file-btn">
+              Restore JSON Backup
+              <input type="file" id="input-backup-file" accept=".json,application/json" hidden />
+            </label>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- New Set Modal -->
+    <div id="modal-new-set" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-new-set-title">
+      <div class="modal card">
+        <div class="modal-header">
+          <h2 id="modal-new-set-title">Create New Set</h2>
+          <button type="button" class="btn btn-ghost btn-sm" id="modal-close-btn" aria-label="Close modal">✕</button>
+        </div>
+        <form id="new-set-form">
+          <label class="field">
+            <span class="field-label">Title</span>
+            <input type="text" id="modal-set-title" class="input" placeholder="e.g. TOPIK I Verbs" required />
+          </label>
+          <label class="field" style="margin-top:0.75rem;">
+            <span class="field-label">Description (optional)</span>
+            <input type="text" id="modal-set-desc" class="input" placeholder="Short note about this deck" />
+          </label>
+          <div class="btn-row modal-footer">
+            <button type="button" class="btn btn-ghost" id="modal-cancel-btn">Cancel</button>
+            <button type="submit" class="btn btn-primary">Create Set</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Undo / Info Toast -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite">
+      <span id="toast-text"></span>
+      <button type="button" id="toast-action-btn" class="toast-action hidden">Undo</button>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
