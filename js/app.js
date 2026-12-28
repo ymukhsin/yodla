@@ -22,7 +22,7 @@ import {
 } from './importer.js';
 import { initTts, getVoiceStatus, speak, stopSpeech } from './tts.js';
 import { t, getLang, setLang, applyI18n, langName, langCode } from './i18n.js';
-import { buildShareUrl, decodeShare } from './share.js';
+import { encodeShare, decodeShare } from './share.js';
 import {
   createFlashcardsController,
   createLearnController,
@@ -888,7 +888,17 @@ function init() {
   document.getElementById('btn-share-set').addEventListener('click', async () => {
     const s = getActiveSet();
     if (!s) return;
-    const link = await buildShareUrl(s);
+    const code = await encodeShare(s);
+    let link = `${location.origin}${location.pathname}#s=${code}`;
+    try {
+      const res = await fetch('/api/share', { method: 'POST', body: code });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.id) link = `${location.origin}${location.pathname}#p=${data.id}`;
+      }
+    } catch {
+      /* offline or API down: the long #s= link still works */
+    }
     showShareModal(`
       <div class="modal card">
         <div class="modal-header">
@@ -915,9 +925,19 @@ function init() {
 
   // Incoming share link: #s=...
   async function handleIncomingShare() {
-    const m = location.hash.match(/^#s=(.+)$/);
-    if (!m) return;
-    const shared = await decodeShare(m[1]);
+    const longMatch = location.hash.match(/^#s=(.+)$/);
+    const shortMatch = location.hash.match(/^#p=([a-z0-9]{4,12})$/);
+    if (!longMatch && !shortMatch) return;
+    let code = longMatch ? longMatch[1] : null;
+    if (!code) {
+      try {
+        const res = await fetch(`/api/share/${shortMatch[1]}`);
+        if (res.ok) code = await res.text();
+      } catch {
+        /* offline */
+      }
+    }
+    const shared = await decodeShare(code || '');
     history.replaceState(null, '', location.pathname + location.search);
     if (!shared) {
       showToast(t('This share link is invalid or damaged.'));

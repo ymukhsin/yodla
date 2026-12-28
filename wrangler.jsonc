@@ -1,13 +1,19 @@
 {
   "name": "yodla",
+  "main": "worker.js",
   "compatibility_date": "2026-12-17",
   "observability": {
     "enabled": true
   },
   "workers_dev": true,
   "assets": {
-    "directory": "."
+    "directory": ".",
+    "binding": "ASSETS"
   },
+  "durable_objects": {
+    "bindings": [{ "name": "SHARE", "class_name": "ShareStore" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ShareStore"] }],
   "routes": [
     { "pattern": "yodlapro.uz", "custom_domain": true }
   ]

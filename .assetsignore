@@ -1,6 +1,7 @@
 .gitignore
 README.md
 wrangler.jsonc
+worker.js
 .assetsignore
 **/.git
 **/.DS_Store
