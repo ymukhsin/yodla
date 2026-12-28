@@ -51,7 +51,7 @@ Korean ↔ Uzbek · English ↔ Uzbek — fast, free, and 100% offline.
 | **Bulk import / export** | 500+ rows in milliseconds, capped preview, duplicates, inline edit, KO↔UZ swap; export as Quizlet (tab), CSV, or full JSON backup |
 | **PWA** | Installable (PNG 192/512, maskable, apple-touch-icon), service-worker cache, `_headers` CSP |
 | **Bilingual UI** | English / O‘zbekcha, auto-detected from the browser or picked in Settings |
-| **Share links** | One tap gives a self-contained link (gzip + base64 inside the URL hash — no server). The friend opens it, taps *Add to my sets*, done |
+| **Share links** | **Short links** (`yodlapro.uz/#p=qmrzpv`, stored in a Durable Object) or a fully offline `#s=…` link if the API is unreachable. The friend opens it, taps *Add to my sets*, done |
 | **Language pairs** | Per set: `KO → UZ`, `UZ → KO`, `EN → UZ`, `UZ → EN`, `KO → EN`, `EN → KO` — direction pills, badges, hints and TTS follow the pair |
 
 ## Quick start
@@ -120,7 +120,8 @@ style.css             Mobile-first CSS, light/dark theme, 3D flip, reduced motio
 manifest.webmanifest  Installable PWA manifest
 sw.js                 Cache-first service worker (versioned cache)
 _headers              Cloudflare security headers + CSP
-wrangler.jsonc        Cloudflare Worker config (static assets + custom domain)
+wrangler.jsonc        Cloudflare Worker config (static assets + custom domain + share store)
+worker.js             Tiny Worker API: POST /api/share, GET /api/share/<id> (Durable Object)
 .assetsignore         Files never uploaded as static assets
 icons/                icon.svg + PNG 192/512, maskable 512, apple-touch-icon 180
 js/

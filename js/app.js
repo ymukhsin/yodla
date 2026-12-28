@@ -907,7 +907,7 @@ function init() {
         </div>
         <p class="small muted">${esc(t('Send this link to a friend. When they open it and tap Import, the cards are added to their library.'))}</p>
         <label class="field">
-          <span class="field-label">${esc(t('Share link'))} · ${esc(cardCountLabel(s.cards.length))} · ${Math.max(1, Math.round(link.length / 1024))} KB</span>
+          <span class="field-label">${esc(t('Share link'))} · ${esc(cardCountLabel(s.cards.length))} · ${Math.max(1, Math.round(code.length / 1024))} KB</span>
           <input type="text" id="share-link-input" class="input share-link-input" readonly value="${esc(link)}" />
         </label>
         <div class="btn-row modal-footer">
