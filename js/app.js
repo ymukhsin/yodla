@@ -22,6 +22,7 @@ import {
 } from './importer.js';
 import { initTts, getVoiceStatus, speak, stopSpeech } from './tts.js';
 import { t, getLang, setLang, applyI18n, langName, langCode } from './i18n.js';
+import { buildShareUrl, decodeShare } from './share.js';
 import {
   createFlashcardsController,
   createLearnController,
@@ -872,6 +873,94 @@ function init() {
     }
   };
 
+  // ---- Share links (no backend): the set is packed into #s=... in the URL ----
+  const shareModal = document.getElementById('modal-share');
+  const closeShareModal = () => shareModal.classList.add('hidden');
+  const showShareModal = (html) => {
+    shareModal.innerHTML = html;
+    shareModal.classList.remove('hidden');
+    shareModal.querySelectorAll('[data-share-close]').forEach((b) => b.addEventListener('click', closeShareModal));
+  };
+  shareModal.addEventListener('click', (e) => {
+    if (e.target === shareModal) closeShareModal();
+  });
+
+  document.getElementById('btn-share-set').addEventListener('click', async () => {
+    const s = getActiveSet();
+    if (!s) return;
+    const link = await buildShareUrl(s);
+    showShareModal(`
+      <div class="modal card">
+        <div class="modal-header">
+          <h2>${esc(t('Share this set'))}</h2>
+          <button type="button" class="btn btn-ghost btn-sm" data-share-close aria-label="${esc(t('Close modal'))}">✕</button>
+        </div>
+        <p class="small muted">${esc(t('Send this link to a friend. When they open it and tap Import, the cards are added to their library.'))}</p>
+        <label class="field">
+          <span class="field-label">${esc(t('Share link'))} · ${esc(cardCountLabel(s.cards.length))} · ${Math.max(1, Math.round(link.length / 1024))} KB</span>
+          <input type="text" id="share-link-input" class="input share-link-input" readonly value="${esc(link)}" />
+        </label>
+        <div class="btn-row modal-footer">
+          <button type="button" class="btn btn-ghost" data-share-close>${esc(t('Close'))}</button>
+          <button type="button" class="btn btn-primary" id="share-copy-btn">${esc(t('Copy link'))}</button>
+        </div>
+      </div>`);
+    const inp = document.getElementById('share-link-input');
+    if (inp) {
+      inp.focus();
+      inp.select();
+    }
+    document.getElementById('share-copy-btn').addEventListener('click', () => copyText(link, t('Share link')));
+  });
+
+  // Incoming share link: #s=...
+  async function handleIncomingShare() {
+    const m = location.hash.match(/^#s=(.+)$/);
+    if (!m) return;
+    const shared = await decodeShare(m[1]);
+    history.replaceState(null, '', location.pathname + location.search);
+    if (!shared) {
+      showToast(t('This share link is invalid or damaged.'));
+      return;
+    }
+    showShareModal(`
+      <div class="modal card">
+        <div class="modal-header">
+          <h2>${esc(t('Import shared set: {title}?', { title: shared.title }))}</h2>
+          <button type="button" class="btn btn-ghost btn-sm" data-share-close aria-label="${esc(t('Close modal'))}">✕</button>
+        </div>
+        <p class="small muted">${esc(cardCountLabel(shared.cards.length))} · ${esc(langName(shared.langA))} → ${esc(langName(shared.langB))}${shared.description ? ' · ' + esc(shared.description) : ''}</p>
+        <div class="btn-row modal-footer">
+          <button type="button" class="btn btn-ghost" data-share-close>${esc(t('Cancel'))}</button>
+          <button type="button" class="btn btn-primary" id="share-import-btn">${esc(t('Add to my sets'))}</button>
+        </div>
+      </div>`);
+    document.getElementById('share-import-btn').addEventListener('click', () => {
+      const now = new Date().toISOString();
+      const newSet = {
+        id: generateId('set'),
+        title: shared.title,
+        description: shared.description,
+        langA: shared.langA,
+        langB: shared.langB,
+        createdAt: now,
+        updatedAt: now,
+        cards: shared.cards.map((c) => ({
+          id: generateId('card'),
+          ko: c.ko,
+          uz: c.uz,
+          starred: c.starred,
+          srs: createDefaultSrs(),
+        })),
+      };
+      state.store.sets.unshift(newSet);
+      persist();
+      closeShareModal();
+      showToast(t('Shared set added: {title}', { title: newSet.title }));
+      navigate('set', newSet.id);
+    });
+  }
+
   document.getElementById('btn-copy-quizlet').addEventListener('click', () => {
     const s = getExportSet();
     if (s) copyText(exportToQuizletTab(s.cards), t('Quizlet format'));
@@ -965,6 +1054,7 @@ function init() {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       closeNewSetModal();
+      closeShareModal();
       return;
     }
     const tag = document.activeElement?.tagName;
@@ -984,6 +1074,7 @@ function init() {
   }
 
   navigate('home');
+  handleIncomingShare();
 }
 
 document.addEventListener('DOMContentLoaded', init);

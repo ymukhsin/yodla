@@ -100,6 +100,7 @@
           <button type="button" class="btn btn-ghost btn-sm" data-nav="home">← Back</button>
           <div class="topbar-right">
             <button type="button" class="btn btn-ghost btn-sm" id="btn-set-import">Bulk Import</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-share-set">Share</button>
             <button type="button" class="btn btn-ghost btn-sm" id="btn-set-export">Export</button>
             <button type="button" class="btn btn-ghost btn-sm text-danger" id="btn-set-delete">Delete</button>
           </div>
@@ -645,6 +646,9 @@
         </form>
       </div>
     </div>
+
+    <!-- Share modal (content is built in JS) -->
+    <div id="modal-share" class="modal-backdrop hidden" role="dialog" aria-modal="true"></div>
 
     <!-- Undo / Info Toast -->
     <div id="toast" class="toast hidden" role="status" aria-live="polite">

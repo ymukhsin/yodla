@@ -787,6 +787,14 @@ html, body {
   overflow-x: auto;
 }
 
+.share-link-input {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.72rem;
+  word-break: break-all;
+  height: auto;
+  padding: 0.5rem 0.6rem;
+}
+
 .set-lang-row {
   display: flex;
   align-items: center;
