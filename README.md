@@ -51,6 +51,7 @@ Korean ↔ Uzbek · English ↔ Uzbek — fast, free, and 100% offline.
 | **Bulk import / export** | 500+ rows in milliseconds, capped preview, duplicates, inline edit, KO↔UZ swap; export as Quizlet (tab), CSV, or full JSON backup |
 | **PWA** | Installable (PNG 192/512, maskable, apple-touch-icon), service-worker cache, `_headers` CSP |
 | **Bilingual UI** | English / O‘zbekcha, auto-detected from the browser or picked in Settings |
+| **Share links** | One tap gives a self-contained link (gzip + base64 inside the URL hash — no server). The friend opens it, taps *Add to my sets*, done |
 | **Language pairs** | Per set: `KO → UZ`, `UZ → KO`, `EN → UZ`, `UZ → EN`, `KO → EN`, `EN → KO` — direction pills, badges, hints and TTS follow the pair |
 
 ## Quick start
@@ -153,7 +154,6 @@ Prefer Cloudflare Pages? Connect the repo, build command empty, output directory
 - [ ] **File upload** — `.csv` / `.tsv` / `.txt` picker (with proper quoted-CSV parsing) and drag & drop
 - [ ] **Photo import** — in-app OCR, or route photos through the Telegram bot
 - [ ] **Progress dashboard** — streak, reviews per day, “review everything due” hub
-- [ ] **Share a set** — link / QR or Telegram share target
 - [ ] **Repo test suite** — grading, SM-2, importer, i18n dictionary coverage in CI
 - [ ] **Recorded audio** for core words (Uzbek voices are rare in browsers)
 
