@@ -1,76 +1,164 @@
-# Yodla — Flashcard & Quiz PWA (Korean ↔ Uzbek, English ↔ Uzbek)
+<div align="center">
 
-**Yodla** is a fast, zero-cost, offline-first Quizlet-style vocabulary trainer built for **Korean ↔ Uzbek** and **English ↔ Uzbek** memorization. Every set carries its own language pair (`langA` → `langB`), so one library can mix Korean, Uzbek and English decks.
+<img src="icons/icon-192.png" width="96" alt="Yodla icon" />
 
-No frameworks, no build step, no backend, no API keys — pure HTML5, CSS3, and modular ES6 JavaScript hosted free on **Cloudflare Pages**.
+# Yodla
 
-## Features Included
+**Flashcards, spaced repetition and quizzes for language learners.**
+Korean ↔ Uzbek · English ↔ Uzbek — fast, free, and 100% offline.
 
-1. **Flashcards**: Smooth 3D flip (`Space`), prev/next (`ArrowLeft`/`ArrowRight`), touch swipe, shuffle, *Got it / Still learning* sorting (with "Study Still Learning Only"), star/unstar (`S`), and starred-only / due-only filters.
-2. **Spaced Repetition (SM-2)**: Tracks `ease` (start `2.5`, min `1.3`), `interval` (`1 → 6 → round(interval × ease)` days), `reps`, `lapses`, and local `dueDate` (`YYYY-MM-DD`). Keys `1`–`4` rate `Again` / `Hard` / `Good` / `Easy` with live next-interval previews.
-3. **Learn (Adaptive Practice)**: 2-stage mastery loop (Stage 1: 4-option MCQ with unique distractors; Stage 2: typed answer with Smart Grading), recycling missed words until 100% mastered.
-4. **Smart Grading**: Unicode NFC normalization, strips punctuation, normalizes all Uzbek apostrophe variants (`'`, `‘`, `’`, `` ` ``, `ʻ`, `ʼ`) to `'`, accepts `/`, `;`, or `,` separated synonyms, and applies Levenshtein typo tolerance (1 typo for length 5–8, 2 for length ≥ 9). Hangul-only answers always require an exact match (so `가다` vs `자다` is strictly rejected). Toggleable in Settings.
-5. **Test / Practice Quiz**: Configurable question count, direction (`KO → UZ` / `UZ → KO` / `Mixed`), Multiple Choice, True/False, static Matching Pairs, and Written Recall — graded instantly with a detailed review table and **Retry Missed Only**.
-6. **Text-to-Speech (TTS)**: Uses Web Speech API `speechSynthesis` to detect the best `ko-KR` voice (with `0.75×` slow shadowing toggle and optional auto-play). Only shows Uzbek audio buttons if the browser/OS actually exposes an `uz` / `uz-UZ` voice.
-7. **Set CRUD**: Create, edit, search, star, delete (with Undo toast), and auto-seeded starter set (`TOPIK Core Starter`, 12 common pairs) on first launch.
-8. **Flagship Bulk Import / Export**: Fast preview for 500+ words (capped DOM preview + "Show all"), duplicate detection, HTML tag & numbering stripping, **Swap KO ↔ UZ**, inline edit/delete, and exports for Quizlet (`Tab` + New line), CSV, and full JSON backup.
-9. **Offline-First PWA**: Installable with `manifest.webmanifest` (PNG 192/512 + maskable + apple-touch-icon) and cache-first `sw.js`.
-10. **Bilingual UI (English / O‘zbekcha)**: `js/i18n.js` — keys are the English source strings, static HTML is translated in place, dynamic strings go through `t(key, vars)`. Language follows the browser (`uz-*` → Uzbek) unless picked manually in Settings.
-11. **Per-set language pair**: pick `KO → UZ`, `UZ → KO`, `EN → UZ`, `UZ → EN`, `KO → EN` or `EN → KO` in the set header; direction pills, language badges, typed-answer hints and TTS voices follow it.
+<a href="https://yodlapro.uz"><img alt="Live" src="https://img.shields.io/badge/live-yodlapro.uz-4f46e5?style=for-the-badge" /></a>
+<img alt="PWA" src="https://img.shields.io/badge/PWA-offline--first-059669?style=for-the-badge" />
+<img alt="No dependencies" src="https://img.shields.io/badge/dependencies-0-111827?style=for-the-badge" />
+<img alt="UI language" src="https://img.shields.io/badge/UI-English%20%2F%20O'zbekcha-0284c7?style=for-the-badge" />
+
+[**Open Yodla →**](https://yodlapro.uz) · [Report a bug](https://github.com/ymukhsin/yodla/issues) · [Import formats](#bulk-import-formats)
+
+</div>
+
+---
+
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/home.png" width="215" alt="Home: your sets"><br /><sub><b>Your sets</b></sub></td>
+    <td align="center"><img src="docs/screenshots/flashcards.png" width="215" alt="Flashcards with SM-2"><br /><sub><b>Flashcards + SM-2</b></sub></td>
+    <td align="center"><img src="docs/screenshots/learn.png" width="215" alt="Learn: multiple choice"><br /><sub><b>Learn — stage 1</b></sub></td>
+    <td align="center"><img src="docs/screenshots/quiz.png" width="215" alt="Practice test"><br /><sub><b>Practice test</b></sub></td>
+  </tr>
+</table>
+
+## Why Yodla
+
+- **Free forever, no account, no server.** Your vocabulary lives in your browser (`localStorage`). Nothing is uploaded, nothing is tracked.
+- **Works offline.** Installable PWA: open it once, then study on a plane with no signal.
+- **Built for Uzbek learners.** Korean ↔ Uzbek and English ↔ Uzbek decks, Uzbek interface (`O‘zbekcha`), and grading that understands Uzbek apostrophes (`o'`, `o‘`, `oʻ`, `oʼ`).
+- **Fast bulk import.** Paste 500+ words in any messy format — tabs, dashes, commas, textbook numbering, HTML from a website — and get a clean preview before importing.
+- **No build step.** Pure HTML + CSS + ES modules. Deploy with `git push`.
+
+## Features
+
+| | |
+|---|---|
+| **Flashcards** | 3D flip (`Space`), prev/next (`←`/`→`), swipe, shuffle, *Got it / Still learning*, star (`S`), starred-only & due-only filters |
+| **Spaced repetition (SM-2)** | `ease` (2.5 → min 1.3), `interval` (1 → 6 → `round(interval × ease)` days), `reps`, `lapses`, local `dueDate`; rate with `1–4` and see the next interval on each button |
+| **Learn** | Two-stage mastery loop: 4-option multiple choice → typed recall. Missed words come back until the set is 100% mastered |
+| **Test** | Configurable length, direction (A→B, B→A, mixed) and question types: multiple choice, true/false, matching pairs, written recall. Instant score, answer review table, **Retry missed only** |
+| **Smart grading** | Unicode normalization, punctuation stripping, all Uzbek apostrophe variants, synonyms (`/`, `;`, `,`), Levenshtein typo tolerance (1 typo for 5–8 letters, 2 for 9+) — Hangul answers always need an exact match |
+| **Text-to-speech** | Web Speech API with per-language voice detection (Korean / English / Uzbek). `0.75×` slow shadowing, optional auto-play. Audio buttons appear only when the device really has that voice |
+| **Sets** | Create, rename, describe, search, star, delete with **Undo**, starter deck on first launch |
+| **Bulk import / export** | 500+ rows in milliseconds, capped preview, duplicates, inline edit, KO↔UZ swap; export as Quizlet (tab), CSV, or full JSON backup |
+| **PWA** | Installable (PNG 192/512, maskable, apple-touch-icon), service-worker cache, `_headers` CSP |
+| **Bilingual UI** | English / O‘zbekcha, auto-detected from the browser or picked in Settings |
+| **Language pairs** | Per set: `KO → UZ`, `UZ → KO`, `EN → UZ`, `UZ → EN`, `KO → EN`, `EN → KO` — direction pills, badges, hints and TTS follow the pair |
+
+## Quick start
+
+**Just use it:** <https://yodlapro.uz> — on your phone, “Add to Home Screen”.
+
+**Run it locally:**
+
+```bash
+git clone https://github.com/ymukhsin/yodla.git
+cd yodla
+python3 -m http.server 8000
+# open http://localhost:8000  (must be http://, not file:// — ES modules + service worker)
+```
+
+## How to use
+
+1. **Your sets** — tap a deck, or **+ New Set**. The library starts with a 12-word *TOPIK Core Starter*.
+2. **Set → language pair** — choose what the two columns are (e.g. `English → Uzbek`).
+3. **Add cards** one by one, or use **Bulk Import** for a whole list.
+4. **Study** — Flashcards (SM-2), Learn (adaptive), or Test (quiz with review).
+5. **Settings** — interface language, theme, smart grading, slow shadowing, JSON backup & restore.
+
+### Keyboard shortcuts (Flashcards)
+
+| Key | Action |
+|---|---|
+| `Space` / click | Flip the card |
+| `←` / `→` | Previous / next card |
+| `S` | Star / unstar |
+| `1` `2` `3` `4` | Rate Again / Hard / Good / Easy (SM-2) |
+
+### Language pairs
+
+Every set stores its own pair (`langA` → `langB`). Change it in the set header at any time — direction pills, `KO/UZ/EN` badges, typed-answer hints, add-card placeholders, import column headers and TTS voices all follow it.
+
+<img src="docs/screenshots/set.png" width="230" align="right" alt="Set detail with language picker" />
+
+Cards are stored in the same `{ko, uz}` fields whatever the pair is, so **existing JSON backups, CSV exports and Quizlet files keep working** when you add English decks.
+
+<br clear="right" />
+
+## Bulk import formats
+
+Yodla auto-detects the separator, or you can pick one:
+
+| Format | Example |
+|---|---|
+| Tab (Excel / Sheets / Quizlet) | `사과	olma` |
+| Dash | `행복하다 - baxtli bo'lmoq` |
+| Comma | `학교, maktab` |
+| Colon / equals | `물: suv` or `집 = uy` |
+| Multiple spaces (2+) | `친구   do'st` |
+| Smart Space (Korean ↔ Uzbek script switch) | `사과 olma 행복하다 baxtli bo'lmoq 학교 maktab` |
+| Custom separator | `사과 :: olma` |
+
+Automatic cleanup: leading `1.`, `2)`, `- ` numbering, `<b>`, `<i>`, `<br>` HTML tags, extra whitespace. Duplicates against the set and the pasted batch are flagged. In **Auto** mode, a line that doesn't match the main separator falls back to the other separators line by line (e.g. mixed Excel tabs + typed dashes).
+
+> **Have a file or a photo?** Copy the two columns from Excel/Sheets/CSV → paste. For a photo, use Gboard Lens / Live Text to copy the text, then paste. A file picker and OCR are on the [roadmap](#roadmap).
 
 ## Architecture
 
 ```text
-index.html            Single-page app shell (7 views + modal + toast)
-style.css             Mobile-first responsive CSS, dark/light theme, 3D flip
+index.html            Single-page shell (7 views + modals + toasts)
+style.css             Mobile-first CSS, light/dark theme, 3D flip, reduced motion
 manifest.webmanifest  Installable PWA manifest
-sw.js                 Cache-first Service Worker for offline use
-_headers              Cloudflare Pages security headers & CSP
-icons/icon.svg        App icon
+sw.js                 Cache-first service worker (versioned cache)
+_headers              Cloudflare security headers + CSP
+wrangler.jsonc        Cloudflare Worker config (static assets + custom domain)
+.assetsignore         Files never uploaded as static assets
+icons/                icon.svg + PNG 192/512, maskable 512, apple-touch-icon 180
 js/
-  app.js              View router, set library, editor, importer UI, settings
-  i18n.js             English → Uzbek dictionary, t(), static DOM translation
-  storage.js          Safe localStorage wrapper, CRUD, JSON backup/restore
-  srs.js              SM-2 algorithm & due-date helpers
-  grading.js          Smart Grading (Uzbek apostrophes, synonyms, Levenshtein)
-  importer.js         Smart Bulk Importer (Tab, Dash, Comma, Colon, Space-stream)
-  tts.js              Web Speech API voice discovery & playback
-  study.js            Flashcards, Learn, and Test/Quiz engines
+  app.js              View router, set library, editor, import/export UI, settings
+  i18n.js             English source-keyed dictionary (Uzbek), t(), static DOM translation
+  storage.js          Safe localStorage wrapper, CRUD, JSON backup/restore, quota warnings
+  srs.js              SM-2 algorithm, due-date helpers, interval formatting
+  grading.js          Smart grading (apostrophes, synonyms, Levenshtein, Hangul rules)
+  importer.js         Bulk parser (7 delimiter modes) + Quizlet/CSV exporters
+  study.js            Flashcards, Learn and Test engines
+  tts.js              Voice discovery and playback per language
+docs/screenshots/     README images
 ```
 
-## Smart Bulk Import Formats
+- **State:** one `localStorage` key (`yodla_data_v1`) — sets, settings, SRS state per card.
+- **No build, no framework, no dependencies** — plain ES modules, loaded natively by the browser.
+- **Offline-first:** the service worker caches the app shell; data never leaves the device.
 
-Yodla auto-detects or lets you choose any of these delimiters:
+## Deploy (Cloudflare, $0/month)
 
-| Format | Example |
-|---|---|
-| Tab (Excel / Quizlet) | `사과	olma` |
-| Dash | `행복하다 - baxtli bo'lmoq` |
-| Comma | `학교, maktab` |
-| Colon / Equals | `물: suv` or `집 = uy` |
-| Multiple spaces (2+) | `친구   do'st` |
-| **Smart Space (KO ↔ UZ script switch)** | `사과 olma 행복하다 baxtli bo'lmoq 학교 maktab` |
-| Custom separator | `사과 :: olma` |
+The repository is wired to **Cloudflare Workers Builds**: every push to `main` runs `npx wrangler deploy` and is live in about a minute.
 
-HTML tags (`<b>`, `<i>`, `<br>`) and leading textbook numbering (`1.`, `2)`, `- `) are cleaned automatically.
+- `wrangler.jsonc` points at the repo root as static assets and binds the custom domain `yodlapro.uz`; `workers_dev: true` keeps the `*.workers.dev` URL as a fallback.
+- `_headers` adds CSP, `X-Frame-Options`, `nosniff`, `Referrer-Policy` and `Permissions-Policy`; `_headers` itself is never served.
+- **Before pushing asset changes:** bump `CACHE_VERSION` in `sw.js` (`yodla-v1.0.2` → `yodla-v1.0.3`). The cache is cache-first, so returning visitors keep the old copy until the name changes.
 
-## Before Every Deploy (important)
+Prefer Cloudflare Pages? Connect the repo, build command empty, output directory `/` — `_headers` works there too.
 
-`sw.js` is **cache-first**, so returning visitors keep whatever is in their cache until the cache name changes. Whenever you edit any cached file (HTML, CSS, JS, icons), bump `CACHE_VERSION` in `sw.js` (e.g. `yodla-v1.0.1` → `yodla-v1.0.2`). If you forget, the new deploy is invisible to existing users.
+## Roadmap
 
-## Deploy to Cloudflare Pages ($0/mo)
+- [ ] **File upload** — `.csv` / `.tsv` / `.txt` picker (with proper quoted-CSV parsing) and drag & drop
+- [ ] **Photo import** — in-app OCR, or route photos through the Telegram bot
+- [ ] **Progress dashboard** — streak, reviews per day, “review everything due” hub
+- [ ] **Share a set** — link / QR or Telegram share target
+- [ ] **Repo test suite** — grading, SM-2, importer, i18n dictionary coverage in CI
+- [ ] **Recorded audio** for core words (Uzbek voices are rare in browsers)
 
-1. Push this repository to GitHub or GitLab.
-2. Open **Cloudflare Dashboard → Workers & Pages → Create → Pages → Connect to Git**.
-3. Configure:
-   - **Framework preset**: `None`
-   - **Build command**: *(leave empty)*
-   - **Build output directory**: `/`
-4. Deploy! Security headers from `_headers` are applied automatically.
+## Credits
 
-## Local Development
+Built by **Mukhsinjon Yigitaliev** — [github.com/ymukhsin](https://github.com/ymukhsin) · [yodlapro.uz](https://yodlapro.uz)
 
-```bash
-python -m http.server 8000
-# Open http://localhost:8000
-```
+Yodla means *“memorize!”* in Uzbek. `yodla` + `pro` = `yodlapro.uz`.

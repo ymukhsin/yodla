@@ -9,3 +9,6 @@ Thumbs.db
 .env
 .env.*
 node_modules/
+
+# Wrangler local state
+.wrangler/
