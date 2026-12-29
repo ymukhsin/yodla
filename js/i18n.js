@@ -13,7 +13,7 @@
 const DICT = {
   uz: {
     /* Shell / navigation */
-    'Yodla — Flashcards & Quiz': 'Yodla — Kartochkalar va testlar',
+    'Yodla — Korean ↔ Uzbek Flashcards & Quiz': 'Yodla — Koreyscha ↔ o‘zbekcha kartochkalar va testlar',
     'Go to Yodla Home': 'Yodla bosh sahifasiga o‘tish',
     'Primary navigation': 'Asosiy navigatsiya',
     'Bulk Import / Export': 'Ommaviy import / eksport',

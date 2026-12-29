@@ -79,7 +79,7 @@ function resolveLanguage() {
 function applyLanguage() {
   const lang = setLang(resolveLanguage());
   document.documentElement.lang = lang;
-  document.title = t('Yodla — Flashcards & Quiz');
+  document.title = t('Yodla — Korean ↔ Uzbek Flashcards & Quiz');
   applyI18n();
   updateDirectionLabels();
 }
